@@ -1,0 +1,166 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createRequire } = require("node:module");
+const { compileFunction } = require("node:vm");
+const { JSDOM } = require("jsdom");
+const git = require("../src/git-core.cjs");
+
+// Obsidian supplies these modules and the document when loading a desktop plugin.
+function createHostLoader({ document, requestUrl, gitOverrides } = {}) {
+	class HostClass {}
+	const host = { Plugin: HostClass, Modal: HostClass, ItemView: HostClass, PluginSettingTab: HostClass, requestUrl };
+	const modules = new Map();
+	function loadSource(filename) {
+		if (modules.has(filename)) return modules.get(filename).exports;
+		const mod = { exports: {} };
+		modules.set(filename, mod);
+		const localRequire = createRequire(filename);
+		const imports = id => {
+			if (id === "obsidian") return host;
+			if (id === "./git-core.cjs") return { ...git, ...gitOverrides };
+			if (id.startsWith("./")) return loadSource(localRequire.resolve(id));
+			return localRequire(id);
+		};
+		const load = compileFunction(fs.readFileSync(filename, "utf8"), ["module", "require", "document"], { filename });
+		load(mod, imports, document);
+		return mod.exports;
+	}
+	return loadSource;
+}
+
+function loadPlugin(options) {
+	const Plugin = createHostLoader(options)(require.resolve("../src/plugin.cjs"));
+	const plugin = new Plugin();
+	plugin.manifest = { id: "firefly-git", version: "test" };
+	return plugin;
+}
+
+test("设置页保留原来的页面顺序和图床切换行为", async () => {
+	const plugin = loadPlugin();
+	const Tab = createHostLoader()(require.resolve("../src/settings-tab.cjs"));
+	const tab = new Tab({}, plugin);
+	tab.containerEl = { addClass() {} };
+	tab.refreshSettingsPage = () => {};
+	let saved = 0;
+	plugin.saveSettings = async () => { saved++; };
+	plugin.settings.imageEmbedInline = true;
+	const pages = tab.getSettingDefinitions().filter(item => item.type === "page");
+	assert.deepEqual(pages.map(item => item.name), ["通用设置", "目录映射", "Git管理", "图片管理", "问题排查"]);
+	const images = pages.find(page => page.name === "图片管理");
+	const target = images.items.find(item => item.heading === "图片存储").items.find(item => item.name === "目标存储");
+	const options = new Map();
+	let update;
+	target.render({ addDropdown(render) {
+		render({
+			addOption(key, label) { options.set(key, label); },
+			setValue(value) { assert.equal(value, "LOCAL"); return this; },
+			onChange(callback) { update = callback; },
+		});
+	} });
+	assert.deepEqual([...options.keys()], ["LOCAL", "CLOUDFLARE_R2", "AWS_S3", "ALIYUN_OSS", "TENCENTCLOUD_COS"]);
+	await update("ALIYUN_OSS");
+	assert.equal(plugin.settings.imageStore, "ALIYUN_OSS");
+	assert.equal(plugin.settings.imageEmbedInline, false);
+	assert.equal(saved, 1);
+});
+
+test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", async () => {
+	const requests = [];
+	const plugin = loadPlugin({ requestUrl: async request => {
+		requests.push(request);
+		return { status: 200 };
+	} });
+	const shared = { bucket: "test-bucket", path: "images/{filename}", customDomainName: "cdn.example.invalid" };
+	plugin.settings.ossSetting = { ...shared, region: "oss-cn-test", accessKeyId: "test-id", accessKeySecret: "fixture" };
+	plugin.settings.cosSetting = { ...shared, region: "ap-test", secretId: "test-id", secretKey: "fixture" };
+	const file = { name: "a b.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
+	for (const provider of ["ALIYUN_OSS", "TENCENTCLOUD_COS"]) {
+		assert.equal(await plugin.uploadImageToStore(file, provider, "FireFly/Posts/example.md"), "https://cdn.example.invalid/images/a%20b.png");
+	}
+	const [oss, cos] = requests;
+	assert.deepEqual(requests.map(request => request.method), ["PUT", "PUT"]);
+	assert.equal(new URL(oss.url).hostname, shared.bucket + ".oss-cn-test.aliyuncs.com");
+	assert.equal(new URL(cos.url).hostname, shared.bucket + ".cos.ap-test.myqcloud.com");
+	assert.match(oss.headers.Authorization, /^OSS test-id:/);
+	assert.match(cos.headers.Authorization, /q-signature=[a-f0-9]+/);
+});
+
+test("连续两次装饰相同的文件树，第二次没有子节点变化", () => {
+	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly/Posts"></div></div></div></div>');
+	const { document, MutationObserver } = dom.window;
+	const plugin = loadPlugin({ document });
+	const observer = new MutationObserver(() => {});
+	observer.observe(document.body, { subtree: true, childList: true });
+	try {
+		plugin.decorateFileExplorer();
+		assert.ok(observer.takeRecords().length > 0);
+		assert.equal(document.querySelectorAll(".firefly-folder-tag").length, 2);
+		plugin.decorateFileExplorer();
+		assert.equal(observer.takeRecords().length, 0);
+	} finally {
+		observer.disconnect();
+		dom.window.close();
+	}
+});
+
+test("较慢的旧配置检查不会覆盖新配置；相同配置共享检查", async () => {
+	const repo = fs.mkdtempSync(path.join(os.tmpdir(), "firefly-env-test-"));
+	fs.mkdirSync(path.join(repo, "src/content/posts"), { recursive: true });
+	fs.writeFileSync(path.join(repo, "package.json"), "{}");
+	fs.writeFileSync(path.join(repo, "src/content.config.ts"), "");
+	let started;
+	const active = new Map();
+	const plugin = loadPlugin({ gitOverrides: {
+		detectGitCli: async () => ({ ok: true, version: "test" }),
+		detectRemotePush: (repoPath, remote, branch) => {
+			assert.equal(repoPath, repo);
+			assert.equal(active.has(branch), false);
+			const pending = new Promise(resolve => active.set(branch, () => resolve({ ok: true, branch })));
+			started();
+			return pending;
+		},
+	} });
+	plugin.settings.blogRepositoryPath = repo;
+	plugin.getVaultBasePath = () => "";
+	const written = [];
+	plugin.persistEnvironmentCache = async () => written.push(plugin.environmentCache.status.remote.branch);
+	async function start(branch) {
+		plugin.settings.branch = branch;
+		const ready = new Promise(resolve => { started = resolve; });
+		const check = plugin.getEnvironmentStatus({ refreshRemote: true });
+		await ready;
+		return { check };
+	}
+	const a = await start("draft");
+	const b = await start("main");
+	const same = plugin.getRemoteStatus(repo, true, { key: plugin.getRemoteConfigKey(), remote: "origin", branch: "main", proxy: "" });
+	active.get("main")();
+	assert.equal((await b.check).remote.branch, "main");
+	assert.equal((await same).branch, "main");
+	active.get("draft")();
+	assert.equal((await a.check).remote.branch, "draft");
+	assert.deepEqual(written, ["main"]);
+	assert.equal(plugin.environmentCache.status.remote.branch, "main");
+});
+
+test("S3 与 R2 上传分别沿用桶地址、路径编码和公开域名", async () => {
+	const requests = [];
+	const plugin = loadPlugin({ requestUrl: async request => {
+		requests.push(request);
+		return { status: 200 };
+	} });
+	const config = { bucketName: "test-bucket", accessKeyId: "test", secretAccessKey: "fixture", path: "images/{filename}" };
+	plugin.settings.awsS3Setting = { ...config, region: "us-west-1" };
+	plugin.settings.r2Setting = { ...config, endpoint: "https://r2.example.invalid/", customDomainName: "cdn.example.invalid" };
+	const image = { name: "a b.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
+	const source = "FireFly/Posts/example.md";
+	const awsUrl = "https://test-bucket.s3.us-west-1.amazonaws.com/images/a%20b.png";
+	assert.equal(await plugin.uploadImageToStore(image, "AWS_S3", source), awsUrl);
+	assert.equal(await plugin.uploadImageToStore(image, "CLOUDFLARE_R2", source), "https://cdn.example.invalid/images/a%20b.png");
+	assert.deepEqual(requests.map(r => [r.method, r.url]), [["PUT", awsUrl], ["PUT", "https://r2.example.invalid/test-bucket/images/a%20b.png"]]);
+});

@@ -1,0 +1,5 @@
+node_modules/
+*.bak-*
+data.json
+firefly-git-env-cache.json
+firefly-git.log*

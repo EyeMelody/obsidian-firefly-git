@@ -1,0 +1,13 @@
+{
+  "name": "firefly-git-plugin",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/plugin.cjs --bundle --platform=node --format=cjs --target=node18 --external:obsidian --external:@codemirror/state --outfile=main.js",
+    "test": "node --test test/git.test.cjs test/plugin.test.cjs"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.5.0",
+    "esbuild": "0.28.2",
+    "jsdom": "^26.1.0"
+  }
+}
