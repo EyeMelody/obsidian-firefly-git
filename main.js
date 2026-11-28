@@ -480,7 +480,6 @@ var require_settings_tab = __commonJS({
           },
           {
             name: "\u73AF\u5883\u72B6\u6001",
-            desc: "\u68C0\u6D4B Git CLI\u3001FireFly \u9879\u76EE\u548C Git \u63A8\u9001\uFF0C\u5E76\u5EFA\u7ACB\u6216\u5220\u9664\u76EE\u5F55\u6620\u5C04\u3002",
             render: function(setting) {
               self.renderEnvironmentStatus(setting);
             }
@@ -978,10 +977,10 @@ var require_settings_tab = __commonJS({
       }
       renderEnvironmentStatus(setting) {
         const self = this;
-        setting.settingEl.empty();
         setting.settingEl.addClass("firefly-settings-env-item");
-        const envRow = setting.settingEl.createDiv({ cls: "firefly-env-row" });
-        const envChecks = envRow.createDiv({ cls: "firefly-env-checks" });
+        setting.descEl.empty();
+        setting.controlEl.empty();
+        const envChecks = setting.descEl.createDiv({ cls: "firefly-env-checks" });
         const makePill = function(label) {
           const pill = envChecks.createSpan({ cls: "firefly-env-pill is-checking" });
           pill.createSpan({ cls: "firefly-env-pill-dot" });
@@ -989,13 +988,12 @@ var require_settings_tab = __commonJS({
           return { pill, textEl };
         };
         const gitPill = makePill("Git CLI");
-        const projectPill = makePill("firefly\u9879\u76EE");
-        const remotePill = makePill("Git\u63A8\u9001");
-        const envActions = envRow.createDiv({ cls: "firefly-env-actions" });
-        const refreshButton = envActions.createEl("button", { cls: "firefly-env-refresh", text: "\u91CD\u65B0\u68C0\u6D4B" });
-        const linkButton = envActions.createEl("button", { cls: "firefly-env-action is-link", text: "\u68C0\u6D4B\u4E2D\u2026" });
+        const projectPill = makePill("FireFly \u9879\u76EE");
+        const remotePill = makePill("Git \u63A8\u9001");
+        const refreshButton = setting.controlEl.createEl("button", { text: "\u91CD\u65B0\u68C0\u6D4B" });
+        const linkButton = setting.controlEl.createEl("button", { text: "\u68C0\u6D4B\u4E2D\u2026" });
         linkButton.disabled = true;
-        const envMessage = setting.settingEl.createDiv({ cls: "firefly-env-message is-checking", text: "\u6B63\u5728\u68C0\u6D4B Git CLI\u3001firefly\u9879\u76EE\u548C Git \u63A8\u9001\u2026" });
+        const envMessage = setting.descEl.createDiv({ cls: "firefly-env-message", attr: { role: "status" } });
         const setPill = function(target, state, text, title) {
           target.pill.classList.remove("is-good", "is-bad", "is-checking", "is-idle");
           target.pill.classList.add("is-" + state);
@@ -1004,8 +1002,9 @@ var require_settings_tab = __commonJS({
           else target.pill.removeAttribute("title");
         };
         const setMessage = function(state, text) {
-          envMessage.className = "firefly-env-message is-" + state;
+          envMessage.classList.toggle("is-bad", state === "bad");
           envMessage.textContent = text;
+          envMessage.hidden = !text;
         };
         this.envElements = {
           gitPill,
@@ -1043,12 +1042,11 @@ var require_settings_tab = __commonJS({
         const requestId = ++this.envRequestId;
         elements.linkButton.disabled = true;
         elements.linkButton.textContent = "\u68C0\u6D4B\u4E2D\u2026";
-        elements.linkButton.classList.remove("is-link", "is-remove");
-        elements.linkButton.classList.add("is-checking");
+        elements.linkButton.classList.remove("mod-cta", "mod-warning");
         elements.setPill(elements.gitPill, "checking", "Git CLI", "\u6B63\u5728\u68C0\u6D4B\u2026");
-        elements.setPill(elements.projectPill, "checking", "firefly\u9879\u76EE", "\u6B63\u5728\u68C0\u6D4B\u2026");
-        elements.setPill(elements.remotePill, "checking", "Git\u63A8\u9001", "\u6B63\u5728\u68C0\u6D4B\u2026");
-        elements.setMessage("checking", "\u6B63\u5728\u68C0\u6D4B Git CLI\u3001firefly\u9879\u76EE\u548C Git \u63A8\u9001\u2026");
+        elements.setPill(elements.projectPill, "checking", "FireFly \u9879\u76EE", "\u6B63\u5728\u68C0\u6D4B\u2026");
+        elements.setPill(elements.remotePill, "checking", "Git \u63A8\u9001", "\u6B63\u5728\u68C0\u6D4B\u2026");
+        elements.setMessage("checking", "\u6B63\u5728\u68C0\u6D4B\u73AF\u5883\u2026");
         try {
           const status = await this.plugin.getEnvironmentStatus({ refreshRemote: Boolean(forceRemote) });
           if (requestId !== this.envRequestId) return;
@@ -1059,10 +1057,10 @@ var require_settings_tab = __commonJS({
           this.lastMappingMode = mappingChanged ? "rebuild" : status.links.ready ? "remove" : "create";
           const gitVersion = String(status.git.version || "").replace(/^git version\s*/i, "").trim();
           elements.setPill(elements.gitPill, status.git.ok ? "good" : "bad", "Git CLI", status.git.ok ? gitVersion : status.git.error);
-          elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "firefly\u9879\u76EE", status.project.ok ? "" : status.project.message);
+          elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "FireFly \u9879\u76EE", status.project.ok ? "" : status.project.message);
           const remoteChecked = status.remote && status.remote.checked;
           const remoteState = !status.project.ok ? "idle" : !remoteChecked ? "checking" : status.remote.ok ? "good" : "bad";
-          elements.setPill(elements.remotePill, remoteState, "Git\u63A8\u9001", !status.project.ok ? "\u9879\u76EE\u65E0\u6548\uFF0C\u672A\u68C0\u6D4B Git \u63A8\u9001" : !remoteChecked ? "\u6B63\u5728\u68C0\u6D4B\u2026" : status.remote.ok ? status.remote.remote + " \xB7 " + status.remote.branch + " \xB7 \u53EF\u63A8\u9001" : self.firstLine(status.remote.message));
+          elements.setPill(elements.remotePill, remoteState, "Git \u63A8\u9001", !status.project.ok ? "\u9879\u76EE\u65E0\u6548\uFF0C\u672A\u68C0\u6D4B Git \u63A8\u9001" : !remoteChecked ? "\u6B63\u5728\u68C0\u6D4B\u2026" : status.remote.ok ? status.remote.remote + " \xB7 " + status.remote.branch + " \xB7 \u53EF\u63A8\u9001" : self.firstLine(status.remote.message));
           if (!status.project.ok) {
             elements.setMessage("bad", "\u535A\u5BA2\u4ED3\u5E93\u65E0\u6548\uFF1A" + status.project.message);
           } else if (!status.git.ok) {
@@ -1075,19 +1073,16 @@ var require_settings_tab = __commonJS({
             elements.setMessage("hidden", "");
           }
           elements.linkButton.textContent = this.lastMappingMode === "remove" ? "\u5220\u9664\u6620\u5C04" : this.lastMappingMode === "rebuild" ? "\u91CD\u5EFA\u6620\u5C04" : "\u5EFA\u7ACB\u6620\u5C04";
-          elements.linkButton.classList.remove("is-checking", "is-link", "is-remove");
-          elements.linkButton.classList.add(this.lastMappingMode === "remove" ? "is-remove" : "is-link");
+          elements.linkButton.classList.add(this.lastMappingMode === "remove" ? "mod-warning" : "mod-cta");
           elements.linkButton.disabled = !status.project.ok;
         } catch (error) {
           if (requestId !== this.envRequestId) return;
           elements.setPill(elements.gitPill, "bad", "Git CLI", String(error));
-          elements.setPill(elements.projectPill, "bad", "firefly\u9879\u76EE", String(error));
-          elements.setPill(elements.remotePill, "bad", "Git\u63A8\u9001", String(error));
+          elements.setPill(elements.projectPill, "bad", "FireFly \u9879\u76EE", String(error));
+          elements.setPill(elements.remotePill, "bad", "Git \u63A8\u9001", String(error));
           elements.setMessage("bad", "\u73AF\u5883\u68C0\u6D4B\u5931\u8D25\uFF1A" + self.firstLine(error));
           this.lastMappingMode = "create";
           elements.linkButton.textContent = "\u5EFA\u7ACB\u6620\u5C04";
-          elements.linkButton.classList.remove("is-checking", "is-remove");
-          elements.linkButton.classList.add("is-link");
           elements.linkButton.disabled = true;
         }
       }

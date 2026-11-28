@@ -352,163 +352,55 @@
 	margin-top: 4px;
 }
 
-/* 设置页环境状态行：Git CLI / 项目有效性 / 目录链接按钮 */
-.firefly-env-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 12px 14px;
-	margin-bottom: 12px;
-	background: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m);
+/* 环境状态沿用原生设置行的标题、说明和控件布局。 */
+.firefly-git-settings .firefly-settings-env-item.setting-item {
+	flex-wrap: wrap;
 }
 
-.firefly-env-message {
-	margin: 0 0 12px;
-	padding: 0 3px;
-	color: var(--text-muted);
-	font-size: 12px;
-	line-height: 1.5;
-}
-
-.firefly-env-message.is-good {
-	color: var(--text-success);
-}
-
-.firefly-env-message.is-bad {
-	color: var(--text-error);
-}
-
-.firefly-env-message.is-info,
-.firefly-env-message.is-checking {
-	color: var(--text-muted);
-}
-
-.firefly-env-message.is-hidden {
-	display: block;
-	visibility: hidden;
-	min-height: 18px;
+.firefly-settings-env-item .setting-item-control,
+.firefly-env-checks {
+	flex-wrap: wrap;
 }
 
 .firefly-env-checks {
 	display: flex;
 	align-items: center;
-	flex-wrap: wrap;
-	gap: 8px;
-	min-width: 0;
+	gap: 4px 12px;
 }
 
 .firefly-env-pill {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 4px 10px;
-	border: 1px solid transparent;
-	border-radius: 999px;
-	font-size: 12px;
-	font-weight: 600;
-	line-height: 18px;
-	transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+	gap: 5px;
 }
 
 .firefly-env-pill-dot {
-	width: 7px;
-	height: 7px;
+	width: 6px;
+	height: 6px;
 	border-radius: 50%;
-	background: currentColor;
+	background: var(--text-faint);
 	flex: 0 0 auto;
 }
 
-.firefly-env-pill.is-good {
-	color: #3fb950;
-	background: rgba(63, 185, 80, 0.12);
-	border-color: rgba(63, 185, 80, 0.36);
+.firefly-env-pill.is-good .firefly-env-pill-dot {
+	background: var(--text-success);
 }
 
-.firefly-env-pill.is-bad {
-	color: #f85149;
-	background: rgba(248, 81, 73, 0.12);
-	border-color: rgba(248, 81, 73, 0.36);
+.firefly-env-pill.is-bad .firefly-env-pill-dot {
+	background: var(--text-error);
 }
 
-.firefly-env-pill.is-checking {
-	color: #d29922;
-	background: rgba(210, 153, 34, 0.12);
-	border-color: rgba(210, 153, 34, 0.36);
+.firefly-env-pill.is-checking .firefly-env-pill-dot {
+	background: var(--color-yellow);
 }
 
-.firefly-env-pill.is-idle {
-	color: var(--text-muted);
-	background: var(--background-modifier-hover);
-	border-color: var(--background-modifier-border);
+.firefly-env-message:not([hidden]) {
+	margin-top: 4px;
+	overflow-wrap: anywhere;
 }
 
-.firefly-env-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex: 0 0 auto;
-}
-
-.firefly-env-refresh {
-	padding: 4px 6px;
-	border: none;
-	border-radius: var(--radius-s);
-	background: transparent;
-	color: var(--text-muted);
-	font-size: 12px;
-	cursor: pointer;
-}
-
-.firefly-env-refresh:hover {
-	color: var(--text-normal);
-	background: var(--background-modifier-hover);
-}
-
-.firefly-env-action {
-	flex: 0 0 auto;
-	padding: 6px 14px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s);
-	background: var(--interactive-normal);
-	color: var(--text-normal);
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
-	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.firefly-env-action.is-link {
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
-	border-color: var(--interactive-accent);
-}
-
-.firefly-env-action.is-link:hover:not(:disabled) {
-	background: var(--interactive-accent-hover);
-	border-color: var(--interactive-accent-hover);
-}
-
-.firefly-env-action.is-remove {
+.firefly-env-message.is-bad {
 	color: var(--text-error);
-	background: rgba(248, 81, 73, 0.12);
-	border-color: rgba(248, 81, 73, 0.42);
-}
-
-.firefly-env-action.is-remove:hover:not(:disabled) {
-	background: rgba(248, 81, 73, 0.2);
-	border-color: rgba(248, 81, 73, 0.58);
-}
-
-.firefly-env-action.is-checking {
-	color: var(--text-muted);
-}
-
-.firefly-env-action:disabled {
-	opacity: 0.45;
-	cursor: not-allowed;
 }
 
 /* 设置页下拉选择器：使用原生 select，仅约束宽度与焦点边框 */
@@ -521,18 +413,6 @@
 .firefly-git-settings select.dropdown:focus {
 	border-color: var(--background-modifier-border);
 	box-shadow: none;
-}
-
-/* 原生分类设置页中的环境状态行 */
-.firefly-git-settings .firefly-settings-env-item.setting-item {
-	display: block;
-	padding: 0;
-	border: none;
-	background: transparent;
-}
-
-.firefly-git-settings .firefly-settings-env-item .firefly-env-row {
-	margin-bottom: 10px;
 }
 
 .firefly-git-settings .firefly-settings-muted.setting-item {

@@ -112,7 +112,6 @@ class FireFlyGitSettingTab extends PluginSettingTab {
             },
             {
                 name: "环境状态",
-                desc: "检测 Git CLI、FireFly 项目和 Git 推送，并建立或删除目录映射。",
                 render: function (setting) { self.renderEnvironmentStatus(setting); }
             },
             {
@@ -606,10 +605,10 @@ if (store === "LOCAL") {
 
 	renderEnvironmentStatus(setting) {
 		const self = this;
-		setting.settingEl.empty();
 		setting.settingEl.addClass("firefly-settings-env-item");
-		const envRow = setting.settingEl.createDiv({ cls: "firefly-env-row" });
-		const envChecks = envRow.createDiv({ cls: "firefly-env-checks" });
+		setting.descEl.empty();
+		setting.controlEl.empty();
+		const envChecks = setting.descEl.createDiv({ cls: "firefly-env-checks" });
 		const makePill = function (label) {
 			const pill = envChecks.createSpan({ cls: "firefly-env-pill is-checking" });
 			pill.createSpan({ cls: "firefly-env-pill-dot" });
@@ -617,13 +616,12 @@ if (store === "LOCAL") {
 			return { pill: pill, textEl: textEl };
 		};
 		const gitPill = makePill("Git CLI");
-		const projectPill = makePill("firefly项目");
-		const remotePill = makePill("Git推送");
-		const envActions = envRow.createDiv({ cls: "firefly-env-actions" });
-		const refreshButton = envActions.createEl("button", { cls: "firefly-env-refresh", text: "重新检测" });
-		const linkButton = envActions.createEl("button", { cls: "firefly-env-action is-link", text: "检测中…" });
+		const projectPill = makePill("FireFly 项目");
+		const remotePill = makePill("Git 推送");
+		const refreshButton = setting.controlEl.createEl("button", { text: "重新检测" });
+		const linkButton = setting.controlEl.createEl("button", { text: "检测中…" });
 		linkButton.disabled = true;
-		const envMessage = setting.settingEl.createDiv({ cls: "firefly-env-message is-checking", text: "正在检测 Git CLI、firefly项目和 Git 推送…" });
+		const envMessage = setting.descEl.createDiv({ cls: "firefly-env-message", attr: { role: "status" } });
 		const setPill = function (target, state, text, title) {
 			target.pill.classList.remove("is-good", "is-bad", "is-checking", "is-idle");
 			target.pill.classList.add("is-" + state);
@@ -632,8 +630,9 @@ if (store === "LOCAL") {
 			else target.pill.removeAttribute("title");
 		};
 		const setMessage = function (state, text) {
-			envMessage.className = "firefly-env-message is-" + state;
+			envMessage.classList.toggle("is-bad", state === "bad");
 			envMessage.textContent = text;
+			envMessage.hidden = !text;
 		};
 		this.envElements = {
 			gitPill: gitPill,
@@ -670,12 +669,11 @@ if (store === "LOCAL") {
 		const requestId = ++this.envRequestId;
 		elements.linkButton.disabled = true;
 		elements.linkButton.textContent = "检测中…";
-		elements.linkButton.classList.remove("is-link", "is-remove");
-		elements.linkButton.classList.add("is-checking");
+		elements.linkButton.classList.remove("mod-cta", "mod-warning");
 		elements.setPill(elements.gitPill, "checking", "Git CLI", "正在检测…");
-		elements.setPill(elements.projectPill, "checking", "firefly项目", "正在检测…");
-		elements.setPill(elements.remotePill, "checking", "Git推送", "正在检测…");
-		elements.setMessage("checking", "正在检测 Git CLI、firefly项目和 Git 推送…");
+		elements.setPill(elements.projectPill, "checking", "FireFly 项目", "正在检测…");
+		elements.setPill(elements.remotePill, "checking", "Git 推送", "正在检测…");
+		elements.setMessage("checking", "正在检测环境…");
 		try {
 			const status = await this.plugin.getEnvironmentStatus({ refreshRemote: Boolean(forceRemote) });
 			if (requestId !== this.envRequestId) return;
@@ -686,10 +684,10 @@ if (store === "LOCAL") {
 			this.lastMappingMode = mappingChanged ? "rebuild" : (status.links.ready ? "remove" : "create");
 			const gitVersion = String(status.git.version || "").replace(/^git version\s*/i, "").trim();
 			elements.setPill(elements.gitPill, status.git.ok ? "good" : "bad", "Git CLI", status.git.ok ? gitVersion : status.git.error);
-			elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "firefly项目", status.project.ok ? "" : status.project.message);
+			elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "FireFly 项目", status.project.ok ? "" : status.project.message);
 			const remoteChecked = status.remote && status.remote.checked;
 			const remoteState = !status.project.ok ? "idle" : (!remoteChecked ? "checking" : (status.remote.ok ? "good" : "bad"));
-			elements.setPill(elements.remotePill, remoteState, "Git推送", !status.project.ok ? "项目无效，未检测 Git 推送" : (!remoteChecked ? "正在检测…" : (status.remote.ok ? (status.remote.remote + " · " + status.remote.branch + " · 可推送") : self.firstLine(status.remote.message))));
+			elements.setPill(elements.remotePill, remoteState, "Git 推送", !status.project.ok ? "项目无效，未检测 Git 推送" : (!remoteChecked ? "正在检测…" : (status.remote.ok ? (status.remote.remote + " · " + status.remote.branch + " · 可推送") : self.firstLine(status.remote.message))));
 			if (!status.project.ok) {
 				elements.setMessage("bad", "博客仓库无效：" + status.project.message);
 			} else if (!status.git.ok) {
@@ -702,19 +700,16 @@ if (store === "LOCAL") {
 				elements.setMessage("hidden", "");
 			}
 			elements.linkButton.textContent = this.lastMappingMode === "remove" ? "删除映射" : (this.lastMappingMode === "rebuild" ? "重建映射" : "建立映射");
-			elements.linkButton.classList.remove("is-checking", "is-link", "is-remove");
-			elements.linkButton.classList.add(this.lastMappingMode === "remove" ? "is-remove" : "is-link");
+			elements.linkButton.classList.add(this.lastMappingMode === "remove" ? "mod-warning" : "mod-cta");
 			elements.linkButton.disabled = !status.project.ok;
 		} catch (error) {
 			if (requestId !== this.envRequestId) return;
 			elements.setPill(elements.gitPill, "bad", "Git CLI", String(error));
-			elements.setPill(elements.projectPill, "bad", "firefly项目", String(error));
-			elements.setPill(elements.remotePill, "bad", "Git推送", String(error));
+			elements.setPill(elements.projectPill, "bad", "FireFly 项目", String(error));
+			elements.setPill(elements.remotePill, "bad", "Git 推送", String(error));
 			elements.setMessage("bad", "环境检测失败：" + self.firstLine(error));
 			this.lastMappingMode = "create";
 			elements.linkButton.textContent = "建立映射";
-			elements.linkButton.classList.remove("is-checking", "is-remove");
-			elements.linkButton.classList.add("is-link");
 			elements.linkButton.disabled = true;
 		}
 	}

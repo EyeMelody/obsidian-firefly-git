@@ -69,6 +69,50 @@ test("设置页保留原来的页面顺序和图床切换行为", async () => {
 	assert.equal(saved, 1);
 });
 
+test("环境状态使用原生设置行，成功时隐藏空提示", async () => {
+	const dom = new JSDOM('<div class="setting-item"><div><div>环境状态</div><div id="desc"></div></div><div id="control"></div></div>');
+	try {
+		const { document, HTMLElement } = dom.window;
+		HTMLElement.prototype.addClass = function (name) { this.classList.add(name); };
+		HTMLElement.prototype.empty = function () { this.replaceChildren(); };
+		HTMLElement.prototype.createEl = function (tag, options) {
+			const element = document.createElement(tag);
+			element.className = options.cls || "";
+			element.textContent = options.text || "";
+			for (const [key, value] of Object.entries(options.attr || {})) element.setAttribute(key, value);
+			return this.appendChild(element);
+		};
+		HTMLElement.prototype.createDiv = function (options) { return this.createEl("div", options); };
+		HTMLElement.prototype.createSpan = function (options) { return this.createEl("span", options); };
+		const plugin = loadPlugin();
+		let remoteOk = true;
+		plugin.getEnvironmentStatus = async () => ({
+			git: { ok: true, version: "git version 2.40" },
+			project: { ok: true },
+			links: { ready: true },
+			remote: { checked: true, ok: remoteOk, remote: "origin", branch: "main", message: "连接失败" },
+		});
+		const Tab = createHostLoader()(require.resolve("../src/settings-tab.cjs"));
+		const tab = new Tab({}, plugin);
+		const settingEl = document.querySelector(".setting-item");
+		const descEl = document.getElementById("desc");
+		const controlEl = document.getElementById("control");
+		tab.renderEnvironmentStatus({ settingEl, descEl, controlEl });
+		await tab.updateEnvironmentStatus();
+		assert.equal(settingEl.firstElementChild.firstElementChild.textContent, "环境状态");
+		assert.equal(descEl.querySelectorAll(".is-good").length, 3);
+		assert.equal(descEl.querySelector('[role="status"]').hidden, true);
+		assert.deepEqual([...controlEl.querySelectorAll("button")].map(button => button.textContent), ["重新检测", "删除映射"]);
+		assert.ok(controlEl.querySelector(".mod-warning"));
+		remoteOk = false;
+		await tab.updateEnvironmentStatus(true);
+		assert.equal(descEl.querySelector('[role="status"]').hidden, false);
+		assert.match(descEl.querySelector('[role="status"]').textContent, /连接失败/);
+	} finally {
+		dom.window.close();
+	}
+});
+
 test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", async () => {
 	const requests = [];
 	const plugin = loadPlugin({ requestUrl: async request => {
