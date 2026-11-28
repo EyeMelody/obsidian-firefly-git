@@ -380,8 +380,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 								toggle.setValue(self.plugin.settings.pinFolderToTop !== false).onChange(async function (value) {
 									self.plugin.settings.pinFolderToTop = value;
 									await self.plugin.saveSettings();
-									if (value) self.plugin.decorateFileExplorer();
-									else self.plugin.restoreFileExplorerOrder();
+									self.plugin.decorateFileExplorer();
 								});
 							});
 						}

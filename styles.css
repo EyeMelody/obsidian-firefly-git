@@ -309,13 +309,13 @@
 /* 根文件夹：颜色由插件读取 FireFly 的 siteConfig.ts + variables.styl 后写入 CSS 变量 */
 .nav-folder.firefly-root-folder {
 	background: var(--firefly-root-bg-light, oklch(0.70 0.14 168 / 0.10));
-	border: 1px solid var(--firefly-root-border-light, oklch(0.70 0.14 168 / 0.36));
+	box-shadow: inset 0 0 0 1px var(--firefly-root-border-light, oklch(0.70 0.14 168 / 0.36));
 	border-radius: 8px;
 }
 
 .theme-dark .nav-folder.firefly-root-folder {
 	background: var(--firefly-root-bg-dark, oklch(0.75 0.14 168 / 0.14));
-	border-color: var(--firefly-root-border-dark, oklch(0.75 0.14 168 / 0.42));
+	box-shadow: inset 0 0 0 1px var(--firefly-root-border-dark, oklch(0.75 0.14 168 / 0.42));
 }
 
 /* 根文件夹的 FireFly 标签，同样使用读取到的主题色 */

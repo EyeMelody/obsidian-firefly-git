@@ -23,6 +23,7 @@ const {
 	pathExists,
 } = require("./git-core.cjs");
 const FireFlyGitSettingTab = require("./settings-tab.cjs");
+const { installRootSort } = require("./file-explorer.cjs");
 const {
 	DEFAULT_IMAGE_OBJECT_PATH,
 	DEFAULT_SETTINGS,
@@ -782,7 +783,7 @@ class FireFlyGitPlugin extends Plugin {
 		this.noteAttachments = new Map();
 		this.publishQueue = Promise.resolve();
 		this.uploadingVaultPaths = new Set();
-		this.pinnedRootOriginalIndex = null;
+		this.explorerSortHooks = new Map();
 		this.remoteStatusCache = null;
 		this.remoteStatusCacheKey = "";
 		this.remoteChecks = new Map();
@@ -1708,6 +1709,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		this.vaultStatusMap = map;
 	}
 	decorateFileExplorer() {
+		this.syncExplorerSort();
 		const container = document.querySelector('.workspace-leaf-content[data-type="file-explorer"] .nav-files-container');
 		if (!container) return;
 		const map = this.vaultStatusMap || new Map();
@@ -1717,22 +1719,15 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		const uploading = this.uploadingVaultPaths || new Set();
 		container.querySelectorAll(".nav-file-title").forEach(function (el) {
 			const vaultPath = normalizeSlashes(el.getAttribute("data-path") || "");
-			const info = map.get(vaultPath);
-			el.classList.remove("firefly-file-managed");
-			for (const cls of statusClasses) el.classList.remove(cls);
-			if (uploading.has(vaultPath)) {
-				el.classList.add("firefly-file-managed");
-				el.classList.add("firefly-st-uploading");
-				el.setAttribute("data-firefly-state", "上传中");
-			} else if (info) {
-				el.classList.add("firefly-file-managed");
-				el.classList.add(info.cls);
+			const info = uploading.has(vaultPath) ? { cls: "firefly-st-uploading", label: "上传中" } : map.get(vaultPath);
+			el.classList.toggle("firefly-file-managed", Boolean(info));
+			for (const cls of statusClasses) el.classList.toggle(cls, cls === info?.cls);
+			if (info && el.getAttribute("data-firefly-state") !== info.label) {
 				el.setAttribute("data-firefly-state", info.label);
-			} else {
+			} else if (!info && el.hasAttribute("data-firefly-state")) {
 				el.removeAttribute("data-firefly-state");
 			}
 		});
-		container.querySelectorAll(".nav-folder.firefly-root-folder").forEach(function (el) { el.classList.remove("firefly-root-folder"); });
 		container.querySelectorAll(".nav-folder-title").forEach(function (el) {
 			const vaultPath = normalizeSlashes(el.getAttribute("data-path") || "");
 			const rootFolderEl = el.parentElement && el.parentElement.classList.contains("nav-folder") ? el.parentElement : null;
@@ -1740,59 +1735,49 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 			el.classList.toggle("firefly-root-title", vaultPath === rootName);
 			const isRootFolder = vaultPath === rootName;
 			const section = sectionForVaultPath(vaultPath, sections, rootName);
+			el.classList.toggle("firefly-folder-managed", !isRootFolder && Boolean(section));
 			let tag = el.querySelector(".firefly-folder-tag");
 			if (isRootFolder) {
-				el.classList.remove("firefly-folder-managed");
 				if (!tag) {
 					tag = document.createElement("span");
 					el.appendChild(tag);
 				}
-				tag.className = "firefly-folder-tag firefly-tag-root";
+				if (tag.className !== "firefly-folder-tag firefly-tag-root") tag.className = "firefly-folder-tag firefly-tag-root";
 				if (tag.textContent !== rootName) tag.textContent = rootName;
 			} else if (section) {
-				el.classList.add("firefly-folder-managed");
 				if (!tag) {
 					tag = document.createElement("span");
 					el.appendChild(tag);
 				}
-				tag.className = "firefly-folder-tag firefly-tag-" + section.key;
+				const className = "firefly-folder-tag firefly-tag-" + section.key;
+				if (tag.className !== className) tag.className = className;
 				if (tag.textContent !== section.label) tag.textContent = section.label;
 			} else {
-				el.classList.remove("firefly-folder-managed");
 				if (tag) tag.remove();
 			}
 		});
-		if (this.settings.pinFolderToTop !== false) {
-			const rootTitle = Array.from(container.querySelectorAll(".nav-folder-title")).find(function (el) {
-				return normalizeSlashes(el.getAttribute("data-path") || "") === rootName;
-			});
-			const rootFolder = rootTitle && rootTitle.closest(".nav-folder");
-			if (rootFolder && rootFolder.parentElement && rootFolder.parentElement.firstElementChild !== rootFolder) {
-				if (this.pinnedRootOriginalIndex === null) {
-					this.pinnedRootOriginalIndex = Array.from(rootFolder.parentElement.children).indexOf(rootFolder);
-				}
-				rootFolder.parentElement.insertBefore(rootFolder, rootFolder.parentElement.firstElementChild);
-			}
-		}
 	}
-	restoreFileExplorerOrder() {
-		const container = document.querySelector('.workspace-leaf-content[data-type="file-explorer"] .nav-files-container');
-		if (!container) return;
-		const rootName = this.getRootFolderName();
-		const rootTitle = Array.from(container.querySelectorAll(".nav-folder-title")).find(function (el) {
-			return normalizeSlashes(el.getAttribute("data-path") || "") === rootName;
-		});
-		const rootFolder = rootTitle && rootTitle.closest(".nav-folder");
-		if (!rootFolder || !rootFolder.parentElement) return;
-		const parent = rootFolder.parentElement;
-		if (this.pinnedRootOriginalIndex !== null) {
-			const siblings = Array.from(parent.children).filter(function (el) { return el !== rootFolder; });
-			const index = Math.min(Math.max(0, this.pinnedRootOriginalIndex), siblings.length);
-			if (index >= siblings.length) parent.appendChild(rootFolder);
-			else parent.insertBefore(rootFolder, siblings[index]);
+	syncExplorerSort() {
+		if (!this.app) return;
+		const views = new Set(this.app.workspace.getLeavesOfType("file-explorer").map(leaf => leaf.view));
+		for (const [view, hook] of this.explorerSortHooks) {
+			if (views.has(view)) continue;
+			hook.dispose();
+			this.explorerSortHooks.delete(view);
 		}
-		this.pinnedRootOriginalIndex = null;
-		this.decorateFileExplorer();
+		const pinnedPath = this.settings.pinFolderToTop !== false ? this.getRootFolderName() : null;
+		for (const view of views) {
+			let hook = this.explorerSortHooks.get(view);
+			if (!hook) {
+				hook = { pinnedPath: null };
+				hook.dispose = installRootSort(view, this.app.vault.getRoot(), () => hook.pinnedPath);
+				if (!hook.dispose) continue;
+				this.explorerSortHooks.set(view, hook);
+			}
+			if (hook.pinnedPath === pinnedPath) continue;
+			hook.pinnedPath = pinnedPath;
+			view.requestSort();
+		}
 	}
 	startFileExplorerDecorator() {
 		const self = this;
@@ -1824,6 +1809,8 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		});
 		this.register(function () {
 			if (self.fileExplorerObserver) self.fileExplorerObserver.disconnect();
+			for (const hook of self.explorerSortHooks.values()) hook.dispose();
+			self.explorerSortHooks.clear();
 		});
 	}
 	async openCommitModal() {

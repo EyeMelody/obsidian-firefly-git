@@ -1,0 +1,31 @@
+# FireFly Git
+
+FireFly Git 是一个面向 FireFly 博客的 Obsidian 桌面插件。它把博客仓库的内容目录映射到笔记库，让你在 Obsidian 中写文章、查看 Git 改动，并选择要提交和推送的文件。
+
+## 功能
+
+- 映射文章、动态和项目目录，在文件树中显示 Git 状态。
+- 查看单个文件的差异，按文件提交并推送，也可开启保存后自动发布。
+- 粘贴或拖入图片时，可保存为本地附件、内嵌到文章，或上传到 Cloudflare R2、AWS S3、阿里云 OSS 和腾讯云 COS。
+
+## 安装
+
+需要 Obsidian 桌面版 1.13.0 或更新版本。目录映射使用 Windows junction。使用 Git 发布功能前，请安装 Git 并配置好博客仓库的远端。
+
+将 `manifest.json`、`main.js`、`styles.css` 和 `firefly-obsidian-gray.svg` 放入笔记库的 `.obsidian/plugins/firefly-git/`，在 Obsidian 的第三方插件设置中启用 FireFly Git。然后在插件设置中选择本地 FireFly 博客仓库，并建立目录映射。
+
+## 开发
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+构建命令会从 `src/` 生成 Obsidian 加载的 `main.js`。
+
+## 致谢
+
+- 本插件在 Firefly Sync 的基础上修改，感谢 Deanyu148 和贡献者。[Firefly Sync](https://github.com/Deanyu148/firefly_sync) · [上游 MIT 许可](THIRD-PARTY-NOTICES.txt)
+- Git 工作流和交互也借鉴了 Obsidian-Git 等插件。[Obsidian-Git](https://github.com/Vinzent03/obsidian-git)
+- 本插件的大部分开发工作由 **GPT-6.2 Astra** 完成。

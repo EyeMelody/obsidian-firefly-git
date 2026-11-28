@@ -90,12 +90,12 @@ test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", as
 	assert.match(cos.headers.Authorization, /q-signature=[a-f0-9]+/);
 });
 
-test("连续两次装饰相同的文件树，第二次没有子节点变化", () => {
+test("连续两次装饰相同的文件树，第二次没有节点或属性变化", () => {
 	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly/Posts"></div></div></div></div>');
 	const { document, MutationObserver } = dom.window;
 	const plugin = loadPlugin({ document });
 	const observer = new MutationObserver(() => {});
-	observer.observe(document.body, { subtree: true, childList: true });
+	observer.observe(document.body, { subtree: true, childList: true, attributes: true });
 	try {
 		plugin.decorateFileExplorer();
 		assert.ok(observer.takeRecords().length > 0);
@@ -104,6 +104,36 @@ test("连续两次装饰相同的文件树，第二次没有子节点变化", ()
 		assert.equal(observer.takeRecords().length, 0);
 	} finally {
 		observer.disconnect();
+		dom.window.close();
+	}
+});
+
+test("置顶通过原生排序完成，关闭置顶时恢复原顺序", () => {
+	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="Other"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div></div></div>');
+	const plugin = loadPlugin({ document: dom.window.document });
+	const root = {};
+	const items = ["Other", "FireFly", "Last"].map(path => ({ file: { path } }));
+	const original = () => items;
+	let sorts = 0;
+	const view = { getSortedFolderItems: original, requestSort() { sorts++; } };
+	plugin.app = {
+		vault: { getRoot: () => root },
+		workspace: { getLeavesOfType: () => [{ view }] },
+	};
+	try {
+		plugin.decorateFileExplorer();
+		assert.deepEqual(view.getSortedFolderItems(root), [items[1], items[0], items[2]]);
+		assert.equal(view.getSortedFolderItems({}), items);
+		assert.deepEqual([...dom.window.document.querySelectorAll(".nav-folder-title")].map(el => el.dataset.path), ["Other", "FireFly"]);
+		plugin.decorateFileExplorer();
+		assert.equal(sorts, 1);
+		plugin.settings.pinFolderToTop = false;
+		plugin.decorateFileExplorer();
+		assert.equal(view.getSortedFolderItems(root), items);
+		assert.equal(sorts, 2);
+		plugin.explorerSortHooks.get(view).dispose();
+		assert.equal(view.getSortedFolderItems, original);
+	} finally {
 		dom.window.close();
 	}
 });
