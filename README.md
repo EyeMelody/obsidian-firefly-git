@@ -8,6 +8,12 @@ FireFly Git 是一个面向 FireFly 博客的 Obsidian 桌面插件。它把博�
 - 查看单个文件的差异，按文件提交并推送，也可开启保存后自动发布。
 - 粘贴或拖入图片时，可保存为本地附件、内嵌到文章，或上传到 Cloudflare R2、AWS S3、阿里云 OSS 和腾讯云 COS。
 
+## 界面截图
+
+映射后的 FireFly 工作目录。文件树会标出动态、文章和项目目录，并用状态圆点标记文件的 Git 状态。
+
+![FireFly 工作目录展开后，显示目录标签与文章状态圆点](docs/screenshots/file-explorer.png)
+
 ## 安装
 
 需要 Obsidian 桌面版 1.13.0 或更新版本。目录映射使用 Windows junction。使用 Git 发布功能前，请安装 Git 并配置好博客仓库的远端。
