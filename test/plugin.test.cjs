@@ -13,7 +13,7 @@ const git = require("../src/git-core.cjs");
 // Obsidian supplies these modules and the document when loading a desktop plugin.
 function createHostLoader({ document, requestUrl, gitOverrides } = {}) {
 	class HostClass {}
-	const host = { Plugin: HostClass, Modal: HostClass, ItemView: HostClass, PluginSettingTab: HostClass, requestUrl };
+	const host = { Plugin: HostClass, Modal: HostClass, ItemView: HostClass, PluginSettingTab: HostClass, Notice: HostClass, requestUrl };
 	const modules = new Map();
 	function loadSource(filename) {
 		if (modules.has(filename)) return modules.get(filename).exports;
@@ -111,6 +111,53 @@ test("环境状态使用原生设置行，成功时隐藏空提示", async () =>
 	} finally {
 		dom.window.close();
 	}
+});
+
+test("修改映射名称时先建立新链接，名称冲突时保留旧链接", async () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "firefly-mapping-"));
+	const repo = path.join(root, "blog");
+	const vault = path.join(root, "vault");
+	fs.mkdirSync(vault);
+	fs.mkdirSync(path.join(repo, "src/content"), { recursive: true });
+	fs.writeFileSync(path.join(repo, "package.json"), "{}");
+	fs.writeFileSync(path.join(repo, "src/content.config.ts"), "");
+	const plugin = loadPlugin();
+	plugin.settings.blogRepositoryPath = repo;
+	plugin.settings.mappingSignature = plugin.getMappingConfigKey();
+	plugin.getVaultBasePath = () => vault;
+	plugin.saveData = async () => {};
+	plugin.refreshView = async () => {};
+	plugin.scheduleThemeRefresh = () => {};
+	plugin.clearEnvironmentCache = () => {};
+	plugin.updateVaultStatusMap = () => {};
+	plugin.decorateFileExplorer = () => {};
+	const indexed = [];
+	plugin.app = { vault: { adapter: {
+		queue: async action => action(),
+		reconcileInternalFile: async file => indexed.push(file),
+	} } };
+	const oldRoot = path.join(vault, "FireFly");
+	fs.mkdirSync(oldRoot);
+	for (const section of plugin.getSections()) {
+		const target = path.join(repo, section.repoSub);
+		fs.mkdirSync(target);
+		fs.symlinkSync(target, path.join(oldRoot, section.folder), "junction");
+	}
+	const target = path.join(repo, "src/content/posts");
+	fs.writeFileSync(path.join(target, "article.md"), "article");
+	fs.mkdirSync(path.join(oldRoot, "Taken"));
+	assert.equal(await plugin.saveMappingName("folderPosts", "Taken"), false);
+	assert.equal(plugin.settings.folderPosts, "Posts");
+	assert.equal(fs.readFileSync(path.join(oldRoot, "Posts/article.md"), "utf8"), "article");
+	assert.equal(await plugin.saveMappingName("folderPosts", "Articles"), true);
+	assert.ok(indexed.indexOf("FireFly/Posts") >= 0);
+	assert.ok(indexed.indexOf("FireFly/Posts") < indexed.indexOf("FireFly/Articles"));
+	assert.equal(fs.existsSync(path.join(oldRoot, "Posts")), false);
+	assert.equal(fs.readFileSync(path.join(oldRoot, "Articles/article.md"), "utf8"), "article");
+	assert.equal(await plugin.saveMappingName("folderRoot", "Blog"), true);
+	assert.equal(fs.readFileSync(path.join(vault, "Blog/Articles/article.md"), "utf8"), "article");
+	assert.ok(fs.statSync(path.join(oldRoot, "Taken")).isDirectory());
+	assert.equal(fs.existsSync(path.join(oldRoot, "Articles")), false);
 });
 
 test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", async () => {

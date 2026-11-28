@@ -878,10 +878,32 @@ var require_settings_tab = __commonJS({
           desc: description || "FireFly \u6839\u76EE\u5F55\u4E0B\u7684\u6620\u5C04\u6587\u4EF6\u5939\u540D\uFF0C\u9ED8\u8BA4 " + defaultName,
           render: function(setting) {
             setting.addText(function(text) {
-              text.setPlaceholder(defaultName).setValue(self.plugin.settings[key] || defaultName).onChange(async function(value) {
-                self.plugin.settings[key] = sanitizeFolderName2(value, defaultName);
-                await self.plugin.saveSettings();
-                if (self.envElements) void self.updateEnvironmentStatus(false);
+              const input = text.inputEl;
+              let dirty = false;
+              let revision = 0;
+              const commit = async function() {
+                if (!dirty) return;
+                dirty = false;
+                const submitted = ++revision;
+                const value = sanitizeFolderName2(input.value, defaultName);
+                try {
+                  await self.plugin.saveMappingName(key, value);
+                } catch (error) {
+                  new Notice2("\u4FDD\u5B58\u6620\u5C04\u540D\u79F0\u5931\u8D25\uFF1A" + self.firstLine(error), 8e3);
+                } finally {
+                  if (submitted === revision) text.setValue(self.plugin.settings[key] || defaultName);
+                  if (self.envElements) void self.updateEnvironmentStatus(false);
+                }
+              };
+              text.setPlaceholder(defaultName).setValue(self.plugin.settings[key] || defaultName).onChange(function() {
+                ++revision;
+                dirty = true;
+              });
+              input.addEventListener("blur", commit);
+              input.addEventListener("keydown", function(event) {
+                if (event.key !== "Enter" || event.isComposing) return;
+                event.preventDefault();
+                void commit();
               });
             });
           }
@@ -2028,13 +2050,14 @@ async function removeJunction(linkPath) {
   await fs.unlink(linkPath);
   return true;
 }
-async function createJunction(linkPath, targetPath) {
+async function createJunction(linkPath, targetPath, replace = true) {
   await fs.mkdir(path.dirname(linkPath), { recursive: true });
   const stat = await lstatOrNull(linkPath);
   if (stat) {
     if (!stat.isSymbolicLink()) throw new Error("\u76EE\u6807\u5DF2\u5B58\u5728\u4E14\u4E0D\u662F\u76EE\u5F55\u94FE\u63A5\uFF1A" + linkPath);
     const current = await readJunctionTarget(linkPath);
     if (current && current.toLowerCase() === path.resolve(targetPath).toLowerCase()) return "exists";
+    if (!replace) throw new Error("\u76EE\u6807\u540D\u79F0\u5DF2\u88AB\u5176\u4ED6\u76EE\u5F55\u94FE\u63A5\u5360\u7528\uFF1A" + linkPath);
     await removeJunction(linkPath);
   }
   await fs.symlink(path.resolve(targetPath), linkPath, "junction");
@@ -2476,6 +2499,7 @@ var FireFlyGitPlugin = class extends Plugin {
     this.activeRibbonIconId = "git-pull-request";
     this.lastRootFolderName = "";
     this.pendingPreviousRootFolderName = "";
+    this.mappingQueue = Promise.resolve();
     this.settingTab = null;
     this.dirtyImageItems = null;
   }
@@ -3228,7 +3252,134 @@ var FireFlyGitPlugin = class extends Plugin {
     await this.refreshView();
     this.scheduleThemeRefresh();
   }
-  async saveAndEnsureLinks() {
+  queueMappingChange(action) {
+    const result = this.mappingQueue.then(action);
+    this.mappingQueue = result.catch(() => {
+    });
+    return result;
+  }
+  saveMappingName(key, value) {
+    return this.queueMappingChange(() => this.applyMappingName(key, value));
+  }
+  async applyMappingName(key, value) {
+    const previousValue = this.settings[key];
+    if (previousValue === value) return true;
+    const signature = this.settings.mappingSignature;
+    const next = { ...this.settings, [key]: value };
+    const nextRoot = sanitizeFolderName(next.folderRoot, DEFAULT_FIREFLY_VAULT_ROOT);
+    const nextSections = buildSections(next);
+    const nextSignature = [nextRoot, ...nextSections.map((section) => section.folder)].join("|");
+    if (!signature || signature === nextSignature) {
+      this.settings[key] = value;
+      await this.saveSettings();
+      if (!signature) this.pendingPreviousRootFolderName = "";
+      return true;
+    }
+    const repo = this.settings.blogRepositoryPath.trim();
+    const vault = this.getVaultBasePath();
+    const [oldRoot, ...oldNames] = signature.split("|");
+    const created = [];
+    let newRoot;
+    let rootExisted = true;
+    const fold = (value2) => process.platform === "win32" ? value2.toLowerCase() : value2;
+    try {
+      if (!vault || !oldRoot || oldNames.length !== nextSections.length) throw new Error("\u65E0\u6CD5\u786E\u8BA4\u73B0\u6709\u6620\u5C04\u7684\u4F4D\u7F6E");
+      if ([oldRoot, ...oldNames].some((name) => !name || sanitizeFolderName(name, "") !== name)) throw new Error("\u5DF2\u6709\u6620\u5C04\u540D\u79F0\u65E0\u6548");
+      if (process.platform === "win32" && [nextRoot, ...nextSections.map((section) => section.folder)].some((name) => /\.$/.test(name) || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name))) {
+        throw new Error("\u6620\u5C04\u540D\u79F0\u4E0D\u80FD\u4EE5\u53E5\u70B9\u7ED3\u5C3E\uFF0C\u4E5F\u4E0D\u80FD\u4F7F\u7528 Windows \u4FDD\u7559\u540D\u79F0");
+      }
+      await validateFireflyRepository(repo);
+      newRoot = path.join(vault, nextRoot);
+      const rootStat2 = await lstatOrNull(newRoot);
+      rootExisted = Boolean(rootStat2);
+      if (rootStat2 && (!rootStat2.isDirectory() || rootStat2.isSymbolicLink())) throw new Error("\u5DE5\u4F5C\u76EE\u5F55\u540D\u79F0\u5DF2\u88AB\u5360\u7528\uFF1A" + nextRoot);
+      const oldPath = path.join(vault, oldRoot);
+      if (nextRoot !== oldRoot && fold(nextRoot) === fold(oldRoot)) throw new Error("\u4EC5\u4FEE\u6539\u5927\u5C0F\u5199\u65F6\uFF0C\u8BF7\u5148\u6539\u4E3A\u4E34\u65F6\u540D\u79F0\uFF0C\u518D\u6539\u4E3A\u76EE\u6807\u540D\u79F0");
+      for (const [index, section] of nextSections.entries()) {
+        const destination = path.join(newRoot, section.folder);
+        const source = path.join(oldPath, oldNames[index]);
+        if (destination !== source && fold(destination) === fold(source)) throw new Error("\u4EC5\u4FEE\u6539\u5927\u5C0F\u5199\u65F6\uFF0C\u8BF7\u5148\u6539\u4E3A\u4E34\u65F6\u540D\u79F0\uFF0C\u518D\u6539\u4E3A\u76EE\u6807\u540D\u79F0");
+        const action = await createJunction(destination, path.join(repo, section.repoSub), false);
+        if (action === "created") created.push(destination);
+      }
+      this.settings[key] = value;
+      this.settings.mappingSignature = nextSignature;
+      await this.saveSettings();
+    } catch (error) {
+      this.settings[key] = previousValue;
+      this.settings.mappingSignature = signature;
+      this.lastRootFolderName = this.getRootFolderName();
+      this.pendingPreviousRootFolderName = "";
+      for (const destination of created) {
+        try {
+          await removeJunction(destination);
+        } catch (cleanupError) {
+          this.appendRuntimeLog("WARN", "\u56DE\u6EDA\u65B0\u6620\u5C04\u5931\u8D25", gitErrorMessage(cleanupError));
+        }
+      }
+      if (newRoot && !rootExisted) {
+        try {
+          await fs.rmdir(newRoot);
+        } catch (cleanupError) {
+        }
+      }
+      new Notice("\u6620\u5C04\u540D\u79F0\u4FEE\u6539\u5931\u8D25\uFF1A" + gitErrorMessage(error), 1e4);
+      return false;
+    }
+    const previousRoot = path.join(vault, oldRoot);
+    const rootStat = await lstatOrNull(previousRoot);
+    const removedPaths = [];
+    if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
+      const retained = new Set(nextSections.map((section) => fold(path.join(newRoot, section.folder))));
+      for (const [index, section] of nextSections.entries()) {
+        const source = path.join(previousRoot, oldNames[index]);
+        if (retained.has(fold(source))) continue;
+        const target = await readJunctionTarget(source);
+        if (!target || fold(target) !== fold(path.resolve(repo, section.repoSub))) continue;
+        try {
+          if (await removeJunction(source)) removedPaths.push(oldRoot + "/" + oldNames[index]);
+        } catch (error) {
+          new Notice("\u65B0\u6620\u5C04\u5DF2\u751F\u6548\uFF0C\u65E7\u94FE\u63A5\u6E05\u7406\u5931\u8D25\uFF1A" + gitErrorMessage(error), 8e3);
+        }
+      }
+      if (fold(previousRoot) !== fold(newRoot)) {
+        try {
+          await fs.rmdir(previousRoot);
+          removedPaths.push(oldRoot);
+        } catch (error) {
+        }
+      }
+    }
+    try {
+      await this.refreshMappingIndex(removedPaths, nextSections.map((section) => nextRoot + "/" + section.folder));
+    } catch (error) {
+      this.appendRuntimeLog("WARN", "\u5237\u65B0\u6620\u5C04\u6587\u4EF6\u6811\u5931\u8D25", gitErrorMessage(error));
+      new Notice("\u76EE\u5F55\u94FE\u63A5\u5DF2\u66F4\u65B0\u3002\u8BF7\u91CD\u65B0\u6253\u5F00 Obsidian \u5237\u65B0\u6587\u4EF6\u6811\u3002", 1e4);
+      return true;
+    } finally {
+      this.pendingPreviousRootFolderName = "";
+      this.clearEnvironmentCache();
+      this.updateVaultStatusMap();
+      this.decorateFileExplorer();
+    }
+    new Notice("\u76EE\u5F55\u6620\u5C04\u5DF2\u66F4\u65B0\uFF1A" + value);
+    return true;
+  }
+  async refreshMappingIndex(removedPaths, mappedPaths) {
+    const adapter = this.app?.vault.adapter;
+    if (!adapter) return;
+    if (typeof adapter.queue !== "function" || typeof adapter.reconcileInternalFile !== "function") {
+      throw new Error("\u5F53\u524D Obsidian \u7248\u672C\u65E0\u6CD5\u4E3B\u52A8\u5237\u65B0\u76EE\u5F55\u94FE\u63A5");
+    }
+    await adapter.queue(async () => {
+      for (const vaultPath of removedPaths) await adapter.reconcileInternalFile(vaultPath);
+      for (const vaultPath of mappedPaths) await adapter.reconcileInternalFile(vaultPath);
+    });
+  }
+  saveAndEnsureLinks() {
+    return this.queueMappingChange(() => this.ensureLinksWithNotice());
+  }
+  async ensureLinksWithNotice() {
     const repositoryPath = this.settings.blogRepositoryPath.trim();
     this.appendRuntimeLog("INFO", "\u5F00\u59CB\u521B\u5EFA/\u4FEE\u590D\u76EE\u5F55\u94FE\u63A5", { repository: repositoryPath });
     if (!repositoryPath) {
@@ -3291,7 +3442,10 @@ var FireFlyGitPlugin = class extends Plugin {
     this.decorateFileExplorer();
     return failed.length === 0;
   }
-  async removeDirectoryLinksWithNotice() {
+  removeDirectoryLinksWithNotice() {
+    return this.queueMappingChange(() => this.removeConfiguredDirectoryLinks());
+  }
+  async removeConfiguredDirectoryLinks() {
     const vaultBase = this.getVaultBasePath();
     this.appendRuntimeLog("INFO", "\u5F00\u59CB\u79FB\u9664\u76EE\u5F55\u94FE\u63A5");
     if (!vaultBase) {

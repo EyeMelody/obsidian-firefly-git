@@ -499,13 +499,35 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 			desc: description || ("FireFly 根目录下的映射文件夹名，默认 " + defaultName),
 			render: function (setting) {
 				setting.addText(function (text) {
+					const input = text.inputEl;
+					let dirty = false;
+					let revision = 0;
+					const commit = async function () {
+						if (!dirty) return;
+						dirty = false;
+						const submitted = ++revision;
+						const value = sanitizeFolderName(input.value, defaultName);
+						try {
+							await self.plugin.saveMappingName(key, value);
+						} catch (error) {
+							new Notice("保存映射名称失败：" + self.firstLine(error), 8000);
+						} finally {
+							if (submitted === revision) text.setValue(self.plugin.settings[key] || defaultName);
+							if (self.envElements) void self.updateEnvironmentStatus(false);
+						}
+					};
 					text.setPlaceholder(defaultName)
 						.setValue(self.plugin.settings[key] || defaultName)
-						.onChange(async function (value) {
-							self.plugin.settings[key] = sanitizeFolderName(value, defaultName);
-							await self.plugin.saveSettings();
-							if (self.envElements) void self.updateEnvironmentStatus(false);
+						.onChange(function () {
+							++revision;
+							dirty = true;
 						});
+					input.addEventListener("blur", commit);
+					input.addEventListener("keydown", function (event) {
+						if (event.key !== "Enter" || event.isComposing) return;
+						event.preventDefault();
+						void commit();
+					});
 				});
 			}
 		};

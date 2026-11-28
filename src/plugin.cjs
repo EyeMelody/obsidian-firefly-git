@@ -360,13 +360,14 @@ async function removeJunction(linkPath) {
 	return true;
 }
 
-async function createJunction(linkPath, targetPath) {
+async function createJunction(linkPath, targetPath, replace = true) {
 	await fs.mkdir(path.dirname(linkPath), { recursive: true });
 	const stat = await lstatOrNull(linkPath);
 	if (stat) {
 		if (!stat.isSymbolicLink()) throw new Error("目标已存在且不是目录链接：" + linkPath);
 		const current = await readJunctionTarget(linkPath);
 		if (current && current.toLowerCase() === path.resolve(targetPath).toLowerCase()) return "exists";
+		if (!replace) throw new Error("目标名称已被其他目录链接占用：" + linkPath);
 		await removeJunction(linkPath);
 	}
 	await fs.symlink(path.resolve(targetPath), linkPath, "junction");
@@ -792,6 +793,7 @@ class FireFlyGitPlugin extends Plugin {
 		this.activeRibbonIconId = "git-pull-request";
 		this.lastRootFolderName = "";
 		this.pendingPreviousRootFolderName = "";
+		this.mappingQueue = Promise.resolve();
 		this.settingTab = null;
 		this.dirtyImageItems = null;
 	}
@@ -1507,7 +1509,129 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		await this.refreshView();
 		this.scheduleThemeRefresh();
 	}
-	async saveAndEnsureLinks() {
+	queueMappingChange(action) {
+		const result = this.mappingQueue.then(action);
+		this.mappingQueue = result.catch(() => {});
+		return result;
+	}
+	saveMappingName(key, value) {
+		return this.queueMappingChange(() => this.applyMappingName(key, value));
+	}
+	async applyMappingName(key, value) {
+		const previousValue = this.settings[key];
+		if (previousValue === value) return true;
+		const signature = this.settings.mappingSignature;
+		const next = { ...this.settings, [key]: value };
+		const nextRoot = sanitizeFolderName(next.folderRoot, DEFAULT_FIREFLY_VAULT_ROOT);
+		const nextSections = buildSections(next);
+		const nextSignature = [nextRoot, ...nextSections.map(section => section.folder)].join("|");
+		if (!signature || signature === nextSignature) {
+			this.settings[key] = value;
+			await this.saveSettings();
+			if (!signature) this.pendingPreviousRootFolderName = "";
+			return true;
+		}
+
+		const repo = this.settings.blogRepositoryPath.trim();
+		const vault = this.getVaultBasePath();
+		const [oldRoot, ...oldNames] = signature.split("|");
+		const created = [];
+		let newRoot;
+		let rootExisted = true;
+		const fold = value => process.platform === "win32" ? value.toLowerCase() : value;
+		try {
+			if (!vault || !oldRoot || oldNames.length !== nextSections.length) throw new Error("无法确认现有映射的位置");
+			if ([oldRoot, ...oldNames].some(name => !name || sanitizeFolderName(name, "") !== name)) throw new Error("已有映射名称无效");
+			if (process.platform === "win32" && [nextRoot, ...nextSections.map(section => section.folder)].some(name => /\.$/.test(name) || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name))) {
+				throw new Error("映射名称不能以句点结尾，也不能使用 Windows 保留名称");
+			}
+			await validateFireflyRepository(repo);
+			newRoot = path.join(vault, nextRoot);
+			const rootStat = await lstatOrNull(newRoot);
+			rootExisted = Boolean(rootStat);
+			if (rootStat && (!rootStat.isDirectory() || rootStat.isSymbolicLink())) throw new Error("工作目录名称已被占用：" + nextRoot);
+			const oldPath = path.join(vault, oldRoot);
+			if (nextRoot !== oldRoot && fold(nextRoot) === fold(oldRoot)) throw new Error("仅修改大小写时，请先改为临时名称，再改为目标名称");
+			// Keep the existing links in place until the replacement set is ready and saved.
+			for (const [index, section] of nextSections.entries()) {
+				const destination = path.join(newRoot, section.folder);
+				const source = path.join(oldPath, oldNames[index]);
+				if (destination !== source && fold(destination) === fold(source)) throw new Error("仅修改大小写时，请先改为临时名称，再改为目标名称");
+				const action = await createJunction(destination, path.join(repo, section.repoSub), false);
+				if (action === "created") created.push(destination);
+			}
+			this.settings[key] = value;
+			this.settings.mappingSignature = nextSignature;
+			await this.saveSettings();
+		} catch (error) {
+			this.settings[key] = previousValue;
+			this.settings.mappingSignature = signature;
+			this.lastRootFolderName = this.getRootFolderName();
+			this.pendingPreviousRootFolderName = "";
+			for (const destination of created) {
+				try { await removeJunction(destination); }
+				catch (cleanupError) { this.appendRuntimeLog("WARN", "回滚新映射失败", gitErrorMessage(cleanupError)); }
+			}
+			if (newRoot && !rootExisted) {
+				try { await fs.rmdir(newRoot); } catch (cleanupError) {}
+			}
+			new Notice("映射名称修改失败：" + gitErrorMessage(error), 10000);
+			return false;
+		}
+
+		const previousRoot = path.join(vault, oldRoot);
+		const rootStat = await lstatOrNull(previousRoot);
+		const removedPaths = [];
+		if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
+			const retained = new Set(nextSections.map(section => fold(path.join(newRoot, section.folder))));
+			for (const [index, section] of nextSections.entries()) {
+				const source = path.join(previousRoot, oldNames[index]);
+				if (retained.has(fold(source))) continue;
+				const target = await readJunctionTarget(source);
+				if (!target || fold(target) !== fold(path.resolve(repo, section.repoSub))) continue;
+				try {
+					if (await removeJunction(source)) removedPaths.push(oldRoot + "/" + oldNames[index]);
+				}
+				catch (error) { new Notice("新映射已生效，旧链接清理失败：" + gitErrorMessage(error), 8000); }
+			}
+			if (fold(previousRoot) !== fold(newRoot)) {
+				try {
+					await fs.rmdir(previousRoot);
+					removedPaths.push(oldRoot);
+				} catch (error) {}
+			}
+		}
+		try {
+			await this.refreshMappingIndex(removedPaths, nextSections.map(section => nextRoot + "/" + section.folder));
+		} catch (error) {
+			this.appendRuntimeLog("WARN", "刷新映射文件树失败", gitErrorMessage(error));
+			new Notice("目录链接已更新。请重新打开 Obsidian 刷新文件树。", 10000);
+			return true;
+		} finally {
+			this.pendingPreviousRootFolderName = "";
+			this.clearEnvironmentCache();
+			this.updateVaultStatusMap();
+			this.decorateFileExplorer();
+		}
+		new Notice("目录映射已更新：" + value);
+		return true;
+	}
+	async refreshMappingIndex(removedPaths, mappedPaths) {
+		const adapter = this.app?.vault.adapter;
+		if (!adapter) return;
+		if (typeof adapter.queue !== "function" || typeof adapter.reconcileInternalFile !== "function") {
+			throw new Error("当前 Obsidian 版本无法主动刷新目录链接");
+		}
+		// Obsidian ignores a new junction while another watched path points at the same target.
+		await adapter.queue(async () => {
+			for (const vaultPath of removedPaths) await adapter.reconcileInternalFile(vaultPath);
+			for (const vaultPath of mappedPaths) await adapter.reconcileInternalFile(vaultPath);
+		});
+	}
+	saveAndEnsureLinks() {
+		return this.queueMappingChange(() => this.ensureLinksWithNotice());
+	}
+	async ensureLinksWithNotice() {
 		const repositoryPath = this.settings.blogRepositoryPath.trim();
 		this.appendRuntimeLog("INFO", "开始创建/修复目录链接", { repository: repositoryPath });
 		if (!repositoryPath) {
@@ -1560,7 +1684,10 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		this.decorateFileExplorer();
 		return failed.length === 0;
 	}
-	async removeDirectoryLinksWithNotice() {
+	removeDirectoryLinksWithNotice() {
+		return this.queueMappingChange(() => this.removeConfiguredDirectoryLinks());
+	}
+	async removeConfiguredDirectoryLinks() {
 		const vaultBase = this.getVaultBasePath();
 		this.appendRuntimeLog("INFO", "开始移除目录链接");
 		if (!vaultBase) {
