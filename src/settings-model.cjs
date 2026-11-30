@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
 	folderPosts: "Posts",
 	folderDynamic: "Dynamic",
 	folderProjects: "Projects",
+	folderGallery: "Gallery",
 	mappingSignature: "",
 	imageEmbedInline: false,
 	imageLocalFolder: "images",

@@ -313,6 +313,7 @@ var require_settings_model = __commonJS({
       folderPosts: "Posts",
       folderDynamic: "Dynamic",
       folderProjects: "Projects",
+      folderGallery: "Gallery",
       mappingSignature: "",
       imageEmbedInline: false,
       imageLocalFolder: "images",
@@ -492,7 +493,8 @@ var require_settings_tab = __commonJS({
               self.createFolderNameDefinition("\u5DE5\u4F5C\u76EE\u5F55\u540D\u79F0", "folderRoot", "FireFly", "\u5B58\u653E FireFly \u4ED3\u5E93\u4E2D\u7684\u7236\u6587\u4EF6\u5939\u540D\u79F0"),
               self.createFolderNameDefinition("\u6587\u7AE0\u76EE\u5F55\u540D\u79F0", "folderPosts", "Posts", "Posts \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
               self.createFolderNameDefinition("\u52A8\u6001\u76EE\u5F55\u540D\u79F0", "folderDynamic", "Dynamic", "Dynamic \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
-              self.createFolderNameDefinition("\u9879\u76EE\u76EE\u5F55\u540D\u79F0", "folderProjects", "Projects", "Projects \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0")
+              self.createFolderNameDefinition("\u9879\u76EE\u76EE\u5F55\u540D\u79F0", "folderProjects", "Projects", "Projects \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
+              self.createFolderNameDefinition("\u76F8\u518C\u76EE\u5F55\u540D\u79F0", "folderGallery", "Gallery", "\u535A\u5BA2\u4E2D public/gallery \u7684\u6620\u5C04\u540D\u79F0")
             ]
           },
           {
@@ -1894,7 +1896,8 @@ function uploadErrorMessage(error) {
 var FIREFLY_SECTIONS = [
   { key: "posts", folder: "Posts", label: "\u6587\u7AE0", repoSub: "src/content/posts", settingKey: "folderPosts" },
   { key: "dynamic", folder: "Dynamic", label: "\u52A8\u6001", repoSub: "src/content/dynamic", settingKey: "folderDynamic" },
-  { key: "projects", folder: "Projects", label: "\u9879\u76EE", repoSub: "src/content/projects", settingKey: "folderProjects" }
+  { key: "projects", folder: "Projects", label: "\u9879\u76EE", repoSub: "src/content/projects", settingKey: "folderProjects" },
+  { key: "gallery", folder: "Gallery", label: "\u76F8\u518C", repoSub: "public/gallery", settingKey: "folderGallery" }
 ];
 function buildSections(settings) {
   const used = /* @__PURE__ */ new Set();
@@ -2102,6 +2105,7 @@ async function ensureDirectoryLinks(repositoryPath, vaultBase, sections, rootNam
     const linkPath = path.join(root, section.folder);
     const targetPath = path.join(repositoryPath, section.repoSub);
     try {
+      if (section.key === "gallery") await fs.mkdir(targetPath, { recursive: true });
       const action = await createJunction(linkPath, targetPath);
       results.push({ section: section.folder, action, linkPath, targetPath });
     } catch (error) {
@@ -2509,6 +2513,7 @@ var FireFlyGitPlugin = class extends Plugin {
   }
   async onload() {
     await this.loadSettings();
+    await this.upgradeGalleryMapping();
     this.registerEditorExtension(imageRanges);
     this.pruneRuntimeLogs();
     this.appendRuntimeLog("INFO", "FireFly Git \u63D2\u4EF6\u542F\u52A8", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
@@ -3172,8 +3177,43 @@ var FireFlyGitPlugin = class extends Plugin {
     this.lastRootFolderName = this.getRootFolderName();
     if (!this.settings.mappingSignature) {
       const vaultBase = this.getVaultBasePath();
-      const rootPath = vaultBase ? path.join(vaultBase, this.getRootFolderName()) : "";
-      if (rootPath && fsNative.existsSync(rootPath)) this.settings.mappingSignature = this.getMappingConfigKey();
+      const repository = this.settings.blogRepositoryPath.trim();
+      const root = this.getRootFolderName();
+      const legacySections = this.getSections().filter((section) => section.key !== "gallery");
+      if (vaultBase && repository && (await inspectDirectoryLinks(repository, vaultBase, legacySections, root)).ready) {
+        this.settings.mappingSignature = [root, ...legacySections.map((section) => section.folder)].join("|");
+      }
+    }
+  }
+  async upgradeGalleryMapping() {
+    const root = this.getRootFolderName();
+    const sections = this.getSections();
+    const legacySections = sections.filter((section) => section.key !== "gallery");
+    const legacySignature = [root, ...legacySections.map((section) => section.folder)].join("|");
+    if (this.settings.mappingSignature !== legacySignature) return;
+    const vault = this.getVaultBasePath();
+    const repo = this.settings.blogRepositoryPath.trim();
+    const rootPath = vault && path.join(vault, root);
+    const gallery = sections.find((section) => section.key === "gallery");
+    if (!rootPath || !repo) return;
+    const rootStat = await lstatOrNull(rootPath);
+    if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) return;
+    if (!(await inspectDirectoryLinks(repo, vault, legacySections, root)).ready) return;
+    const target = path.join(repo, gallery.repoSub);
+    if (!(await lstatOrNull(target))?.isDirectory()) return;
+    try {
+      await createJunction(path.join(rootPath, gallery.folder), target, false);
+      this.settings.mappingSignature = this.getMappingConfigKey();
+      try {
+        await this.saveData(this.settings);
+      } catch (error) {
+        this.settings.mappingSignature = legacySignature;
+        throw error;
+      }
+      this.clearEnvironmentCache();
+      await this.refreshMappingIndex([], [root + "/" + gallery.folder]);
+    } catch (error) {
+      this.appendRuntimeLog("WARN", "\u81EA\u52A8\u6DFB\u52A0\u76F8\u518C\u6620\u5C04\u5931\u8D25", gitErrorMessage(error));
     }
   }
   async reloadThemePalette() {
@@ -3288,7 +3328,7 @@ var FireFlyGitPlugin = class extends Plugin {
     let rootExisted = true;
     const fold = (value2) => process.platform === "win32" ? value2.toLowerCase() : value2;
     try {
-      if (!vault || !oldRoot || oldNames.length !== nextSections.length) throw new Error("\u65E0\u6CD5\u786E\u8BA4\u73B0\u6709\u6620\u5C04\u7684\u4F4D\u7F6E");
+      if (!vault || !oldRoot || oldNames.length !== nextSections.length && oldNames.length !== nextSections.length - 1) throw new Error("\u65E0\u6CD5\u786E\u8BA4\u73B0\u6709\u6620\u5C04\u7684\u4F4D\u7F6E");
       if ([oldRoot, ...oldNames].some((name) => !name || sanitizeFolderName(name, "") !== name)) throw new Error("\u5DF2\u6709\u6620\u5C04\u540D\u79F0\u65E0\u6548");
       if (process.platform === "win32" && [nextRoot, ...nextSections.map((section) => section.folder)].some((name) => /\.$/.test(name) || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name))) {
         throw new Error("\u6620\u5C04\u540D\u79F0\u4E0D\u80FD\u4EE5\u53E5\u70B9\u7ED3\u5C3E\uFF0C\u4E5F\u4E0D\u80FD\u4F7F\u7528 Windows \u4FDD\u7559\u540D\u79F0");
@@ -3302,9 +3342,11 @@ var FireFlyGitPlugin = class extends Plugin {
       if (nextRoot !== oldRoot && fold(nextRoot) === fold(oldRoot)) throw new Error("\u4EC5\u4FEE\u6539\u5927\u5C0F\u5199\u65F6\uFF0C\u8BF7\u5148\u6539\u4E3A\u4E34\u65F6\u540D\u79F0\uFF0C\u518D\u6539\u4E3A\u76EE\u6807\u540D\u79F0");
       for (const [index, section] of nextSections.entries()) {
         const destination = path.join(newRoot, section.folder);
-        const source = path.join(oldPath, oldNames[index]);
+        const source = path.join(oldPath, oldNames[index] || section.folder);
         if (destination !== source && fold(destination) === fold(source)) throw new Error("\u4EC5\u4FEE\u6539\u5927\u5C0F\u5199\u65F6\uFF0C\u8BF7\u5148\u6539\u4E3A\u4E34\u65F6\u540D\u79F0\uFF0C\u518D\u6539\u4E3A\u76EE\u6807\u540D\u79F0");
-        const action = await createJunction(destination, path.join(repo, section.repoSub), false);
+        const target = path.join(repo, section.repoSub);
+        if (section.key === "gallery") await fs.mkdir(target, { recursive: true });
+        const action = await createJunction(destination, target, false);
         if (action === "created") created.push(destination);
       }
       this.settings[key] = value;
@@ -3337,6 +3379,7 @@ var FireFlyGitPlugin = class extends Plugin {
     if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
       const retained = new Set(nextSections.map((section) => fold(path.join(newRoot, section.folder))));
       for (const [index, section] of nextSections.entries()) {
+        if (!oldNames[index]) continue;
         const source = path.join(previousRoot, oldNames[index]);
         if (retained.has(fold(source))) continue;
         const target = await readJunctionTarget(source);

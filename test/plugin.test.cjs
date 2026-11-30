@@ -140,7 +140,7 @@ test("修改映射名称时先建立新链接，名称冲突时保留旧链接",
 	fs.mkdirSync(oldRoot);
 	for (const section of plugin.getSections()) {
 		const target = path.join(repo, section.repoSub);
-		fs.mkdirSync(target);
+		fs.mkdirSync(target, { recursive: true });
 		fs.symlinkSync(target, path.join(oldRoot, section.folder), "junction");
 	}
 	const target = path.join(repo, "src/content/posts");
@@ -158,6 +158,41 @@ test("修改映射名称时先建立新链接，名称冲突时保留旧链接",
 	assert.equal(fs.readFileSync(path.join(vault, "Blog/Articles/article.md"), "utf8"), "article");
 	assert.ok(fs.statSync(path.join(oldRoot, "Taken")).isDirectory());
 	assert.equal(fs.existsSync(path.join(oldRoot, "Articles")), false);
+	assert.equal(fs.realpathSync(path.join(vault, "Blog/Gallery")), fs.realpathSync(path.join(repo, "public/gallery")));
+});
+
+test("已有三项映射时只补建 Gallery，并保留原来的自定义名称", async () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "firefly-gallery-"));
+	const repo = path.join(root, "blog");
+	const vault = path.join(root, "vault");
+	const plugin = loadPlugin();
+	plugin.settings.blogRepositoryPath = repo;
+	plugin.settings.folderRoot = "Writing";
+	plugin.settings.folderPosts = "Articles";
+	plugin.settings.mappingSignature = "Writing|Articles|Dynamic|Projects";
+	plugin.getVaultBasePath = () => vault;
+	plugin.saveData = async () => {};
+	plugin.clearEnvironmentCache = () => {};
+	const indexed = [];
+	plugin.refreshMappingIndex = async (removed, mapped) => {
+		assert.deepEqual(removed, []);
+		indexed.push(...mapped);
+	};
+	const mappedRoot = path.join(vault, "Writing");
+	fs.mkdirSync(mappedRoot, { recursive: true });
+	for (const section of plugin.getSections()) {
+		const target = path.join(repo, section.repoSub);
+		fs.mkdirSync(target, { recursive: true });
+		if (section.key !== "gallery") fs.symlinkSync(target, path.join(mappedRoot, section.folder), "junction");
+	}
+	await plugin.upgradeGalleryMapping();
+	assert.equal(plugin.settings.mappingSignature, "Writing|Articles|Dynamic|Projects|Gallery");
+	assert.deepEqual(indexed, ["Writing/Gallery"]);
+	assert.equal(fs.realpathSync(path.join(mappedRoot, "Articles")), fs.realpathSync(path.join(repo, "src/content/posts")));
+	assert.equal(fs.realpathSync(path.join(mappedRoot, "Gallery")), fs.realpathSync(path.join(repo, "public/gallery")));
+	assert.equal(plugin.getVaultRelativeForStatus("public/gallery/album/cover.png"), "Writing/Gallery/album/cover.png");
+	await plugin.upgradeGalleryMapping();
+	assert.equal(indexed.length, 1);
 });
 
 test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", async () => {

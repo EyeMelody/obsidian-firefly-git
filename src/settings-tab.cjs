@@ -122,7 +122,8 @@ class FireFlyGitSettingTab extends PluginSettingTab {
                     self.createFolderNameDefinition("工作目录名称", "folderRoot", "FireFly", "存放 FireFly 仓库中的父文件夹名称"),
                     self.createFolderNameDefinition("文章目录名称", "folderPosts", "Posts", "Posts 目录的映射名称"),
                     self.createFolderNameDefinition("动态目录名称", "folderDynamic", "Dynamic", "Dynamic 目录的映射名称"),
-                    self.createFolderNameDefinition("项目目录名称", "folderProjects", "Projects", "Projects 目录的映射名称")
+                    self.createFolderNameDefinition("项目目录名称", "folderProjects", "Projects", "Projects 目录的映射名称"),
+                    self.createFolderNameDefinition("相册目录名称", "folderGallery", "Gallery", "博客中 public/gallery 的映射名称")
                 ]
             },
 			{

@@ -209,6 +209,7 @@ const FIREFLY_SECTIONS = [
 	{ key: "posts", folder: "Posts", label: "文章", repoSub: "src/content/posts", settingKey: "folderPosts" },
 	{ key: "dynamic", folder: "Dynamic", label: "动态", repoSub: "src/content/dynamic", settingKey: "folderDynamic" },
 	{ key: "projects", folder: "Projects", label: "项目", repoSub: "src/content/projects", settingKey: "folderProjects" },
+	{ key: "gallery", folder: "Gallery", label: "相册", repoSub: "public/gallery", settingKey: "folderGallery" },
 ];
 
 function buildSections(settings) {
@@ -405,6 +406,7 @@ async function ensureDirectoryLinks(repositoryPath, vaultBase, sections, rootNam
 		const linkPath = path.join(root, section.folder);
 		const targetPath = path.join(repositoryPath, section.repoSub);
 		try {
+			if (section.key === "gallery") await fs.mkdir(targetPath, { recursive: true });
 			const action = await createJunction(linkPath, targetPath);
 			results.push({ section: section.folder, action: action, linkPath: linkPath, targetPath: targetPath });
 		} catch (error) {
@@ -805,6 +807,7 @@ class FireFlyGitPlugin extends Plugin {
 	}
 	async onload() {
 		await this.loadSettings();
+		await this.upgradeGalleryMapping();
 		this.registerEditorExtension(imageRanges);
 		this.pruneRuntimeLogs();
 		this.appendRuntimeLog("INFO", "FireFly Git 插件启动", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
@@ -1438,8 +1441,42 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		this.lastRootFolderName = this.getRootFolderName();
 		if (!this.settings.mappingSignature) {
 			const vaultBase = this.getVaultBasePath();
-			const rootPath = vaultBase ? path.join(vaultBase, this.getRootFolderName()) : "";
-			if (rootPath && fsNative.existsSync(rootPath)) this.settings.mappingSignature = this.getMappingConfigKey();
+			const repository = this.settings.blogRepositoryPath.trim();
+			const root = this.getRootFolderName();
+			const legacySections = this.getSections().filter(section => section.key !== "gallery");
+			if (vaultBase && repository && (await inspectDirectoryLinks(repository, vaultBase, legacySections, root)).ready) {
+				this.settings.mappingSignature = [root, ...legacySections.map(section => section.folder)].join("|");
+			}
+		}
+	}
+	async upgradeGalleryMapping() {
+		const root = this.getRootFolderName();
+		const sections = this.getSections();
+		const legacySections = sections.filter(section => section.key !== "gallery");
+		const legacySignature = [root, ...legacySections.map(section => section.folder)].join("|");
+		if (this.settings.mappingSignature !== legacySignature) return;
+		const vault = this.getVaultBasePath();
+		const repo = this.settings.blogRepositoryPath.trim();
+		const rootPath = vault && path.join(vault, root);
+		const gallery = sections.find(section => section.key === "gallery");
+		if (!rootPath || !repo) return;
+		const rootStat = await lstatOrNull(rootPath);
+		if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) return;
+		if (!(await inspectDirectoryLinks(repo, vault, legacySections, root)).ready) return;
+		const target = path.join(repo, gallery.repoSub);
+		if (!(await lstatOrNull(target))?.isDirectory()) return;
+		try {
+			await createJunction(path.join(rootPath, gallery.folder), target, false);
+			this.settings.mappingSignature = this.getMappingConfigKey();
+			try { await this.saveData(this.settings); }
+			catch (error) {
+				this.settings.mappingSignature = legacySignature;
+				throw error;
+			}
+			this.clearEnvironmentCache();
+			await this.refreshMappingIndex([], [root + "/" + gallery.folder]);
+		} catch (error) {
+			this.appendRuntimeLog("WARN", "自动添加相册映射失败", gitErrorMessage(error));
 		}
 	}
 	async reloadThemePalette() {
@@ -1547,7 +1584,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		let rootExisted = true;
 		const fold = value => process.platform === "win32" ? value.toLowerCase() : value;
 		try {
-			if (!vault || !oldRoot || oldNames.length !== nextSections.length) throw new Error("无法确认现有映射的位置");
+			if (!vault || !oldRoot || (oldNames.length !== nextSections.length && oldNames.length !== nextSections.length - 1)) throw new Error("无法确认现有映射的位置");
 			if ([oldRoot, ...oldNames].some(name => !name || sanitizeFolderName(name, "") !== name)) throw new Error("已有映射名称无效");
 			if (process.platform === "win32" && [nextRoot, ...nextSections.map(section => section.folder)].some(name => /\.$/.test(name) || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name))) {
 				throw new Error("映射名称不能以句点结尾，也不能使用 Windows 保留名称");
@@ -1562,9 +1599,11 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 			// Keep the existing links in place until the replacement set is ready and saved.
 			for (const [index, section] of nextSections.entries()) {
 				const destination = path.join(newRoot, section.folder);
-				const source = path.join(oldPath, oldNames[index]);
+				const source = path.join(oldPath, oldNames[index] || section.folder);
 				if (destination !== source && fold(destination) === fold(source)) throw new Error("仅修改大小写时，请先改为临时名称，再改为目标名称");
-				const action = await createJunction(destination, path.join(repo, section.repoSub), false);
+				const target = path.join(repo, section.repoSub);
+				if (section.key === "gallery") await fs.mkdir(target, { recursive: true });
+				const action = await createJunction(destination, target, false);
 				if (action === "created") created.push(destination);
 			}
 			this.settings[key] = value;
@@ -1592,6 +1631,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
 			const retained = new Set(nextSections.map(section => fold(path.join(newRoot, section.folder))));
 			for (const [index, section] of nextSections.entries()) {
+				if (!oldNames[index]) continue;
 				const source = path.join(previousRoot, oldNames[index]);
 				if (retained.has(fold(source))) continue;
 				const target = await readJunctionTarget(source);
