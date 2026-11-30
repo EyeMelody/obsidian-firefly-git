@@ -181,6 +181,36 @@ test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", as
 	assert.match(cos.headers.Authorization, /q-signature=[a-f0-9]+/);
 });
 
+test("Windows 目录只改大小写后，文件状态和自动发布仍匹配 Git 路径", { skip: process.platform !== "win32" }, async () => {
+	const vaultPath = "FireFly/Posts/AI-Art/21cQP4Q.md";
+	const status = { path: "src/content/posts/ai-art/21cQP4Q.md", status: "已修改" };
+	const attachment = { path: "src/content/posts/ai-art/photo.png", status: "未跟踪" };
+	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-file-title" data-path="' + vaultPath + '"></div></div></div>');
+	try {
+		const { document } = dom.window;
+		const plugin = loadPlugin({ document, gitOverrides: { getGitStatuses: async () => [status, attachment] } });
+		plugin.app = {
+			vault: { getMarkdownFiles: () => [{ path: vaultPath }] },
+			workspace: { getLeavesOfType: () => [] },
+		};
+		plugin.statuses = [status];
+		plugin.updateVaultStatusMap();
+		plugin.decorateFileExplorer();
+		assert.equal(document.querySelector(".nav-file-title").dataset.fireflyState, "已修改");
+
+		plugin.settings.autoPublishOnSave = true;
+		plugin.pendingAutoPublishPaths.add(vaultPath.toLowerCase());
+		plugin.noteAttachments.set(vaultPath.toLowerCase(), new Set(["FireFly/Posts/AI-Art/photo.png"]));
+		plugin.getRepoRoot = async () => "test";
+		let published;
+		plugin.commitPaths = async statuses => { published = statuses; return true; };
+		await plugin.flushAutoPublish();
+		assert.deepEqual(published, [status, attachment]);
+	} finally {
+		dom.window.close();
+	}
+});
+
 test("连续两次装饰相同的文件树，第二次没有节点或属性变化", () => {
 	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly/Posts"></div></div></div></div>');
 	const { document, MutationObserver } = dom.window;

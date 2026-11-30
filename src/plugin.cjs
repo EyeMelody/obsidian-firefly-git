@@ -230,6 +230,12 @@ function normalizeSlashes(value) {
 	return String(value || "").replace(/\\/g, "/");
 }
 
+function vaultPathKey(value) {
+	const normalized = normalizeSlashes(value);
+	// Git can retain the index spelling after a case-only rename on Windows.
+	return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
 function trimLogFile(file) {
 	try {
 		const stat = fsNative.statSync(file);
@@ -258,19 +264,19 @@ function rotateLogFile(file) {
 }
 
 function isManagedVaultPath(vaultPath, sections, rootName) {
-	const p = normalizeSlashes(vaultPath);
+	const p = vaultPathKey(vaultPath);
 	const root = sanitizeFolderName(rootName, DEFAULT_FIREFLY_VAULT_ROOT);
 	for (const section of (sections || FIREFLY_SECTIONS)) {
-		if (p.indexOf(root + "/" + section.folder + "/") === 0) return true;
+		if (p.startsWith(vaultPathKey(root + "/" + section.folder + "/"))) return true;
 	}
 	return false;
 }
 
 function sectionForVaultPath(vaultPath, sections, rootName) {
-	const p = normalizeSlashes(vaultPath);
+	const p = vaultPathKey(vaultPath);
 	const root = sanitizeFolderName(rootName, DEFAULT_FIREFLY_VAULT_ROOT);
 	for (const section of (sections || FIREFLY_SECTIONS)) {
-		if (p === root + "/" + section.folder) return section;
+		if (p === vaultPathKey(root + "/" + section.folder)) return section;
 	}
 	return null;
 }
@@ -1037,9 +1043,10 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
             const valid = at && sameFile && cm.dom.isConnected && cm.state.sliceDoc(at.from, at.to) === original;
             if (valid && text) {
                 if (attachments.length && this.settings.autoPublishOnSave) {
-                    const existing = this.noteAttachments.get(activeFile.path) || new Set();
+                    const noteKey = vaultPathKey(activeFile.path);
+                    const existing = this.noteAttachments.get(noteKey) || new Set();
                     attachments.forEach(path => existing.add(path));
-                    this.noteAttachments.set(activeFile.path, existing);
+                    this.noteAttachments.set(noteKey, existing);
                 }
                 cm.dispatch({ changes: { from: at.from, to: at.to, insert: text }, effects: trackImageRange.of({ id }) });
             } else {
@@ -1772,7 +1779,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 	}
 	scheduleAutoPublish(vaultPath) {
 		if (!this.settings.autoPublishOnSave || !vaultPath) return;
-		this.pendingAutoPublishPaths.add(normalizeSlashes(vaultPath));
+		this.pendingAutoPublishPaths.add(vaultPathKey(vaultPath));
 		if (this.autoPublishTimer) window.clearTimeout(this.autoPublishTimer);
 		const self = this;
 		this.autoPublishTimer = window.setTimeout(function () {
@@ -1787,9 +1794,9 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		try {
 			const wanted = new Set(pending);
 			const batches = pending.map(note => [note, [...(this.noteAttachments.get(note) || [])]]);
-			for (const [, attachments] of batches) for (const path of attachments) wanted.add(path);
+			for (const [, attachments] of batches) for (const path of attachments) wanted.add(vaultPathKey(path));
 			const repo = await this.getRepoRoot();
-			const statuses = (await getGitStatuses(repo)).filter(status => wanted.has(this.getVaultRelativeForStatus(status.path)));
+			const statuses = (await getGitStatuses(repo)).filter(status => wanted.has(vaultPathKey(this.getVaultRelativeForStatus(status.path))));
 			if (!statuses.length || !await this.commitPaths(statuses, repo)) return;
 			for (const [note, attachments] of batches) {
 				const remaining = this.noteAttachments.get(note);
@@ -1807,7 +1814,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		const sections = this.getSections();
 		for (const section of sections) {
 			const prefix = normalizeSlashes(section.repoSub) + "/";
-			if (normalized.indexOf(prefix) === 0) {
+			if (vaultPathKey(normalized).startsWith(vaultPathKey(prefix))) {
 				return normalizeSlashes(this.getRootFolderName() + "/" + section.folder + "/" + normalized.slice(prefix.length));
 			}
 		}
@@ -1821,7 +1828,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 			const rootName = this.getRootFolderName();
 			for (const file of files) {
 				if (isManagedVaultPath(file.path, sections, rootName)) {
-					map.set(file.path, { label: "正常", cls: "firefly-st-clean" });
+					map.set(vaultPathKey(file.path), { label: "正常", cls: "firefly-st-clean" });
 				}
 			}
 		} catch (error) {
@@ -1830,7 +1837,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		for (const status of this.statuses) {
 			const vaultPath = this.getVaultRelativeForStatus(status.path);
 			if (vaultPath) {
-				map.set(vaultPath, { label: status.status, cls: statusClassForLabel(status.status) });
+				map.set(vaultPathKey(vaultPath), { label: status.status, cls: statusClassForLabel(status.status) });
 			}
 		}
 		this.vaultStatusMap = map;
@@ -1845,7 +1852,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		const statusClasses = ["firefly-st-clean", "firefly-st-added", "firefly-st-modified", "firefly-st-deleted", "firefly-st-renamed", "firefly-st-conflict", "firefly-st-uploading"];
 		const uploading = this.uploadingVaultPaths || new Set();
 		container.querySelectorAll(".nav-file-title").forEach(function (el) {
-			const vaultPath = normalizeSlashes(el.getAttribute("data-path") || "");
+			const vaultPath = vaultPathKey(el.getAttribute("data-path"));
 			const info = uploading.has(vaultPath) ? { cls: "firefly-st-uploading", label: "上传中" } : map.get(vaultPath);
 			el.classList.toggle("firefly-file-managed", Boolean(info));
 			for (const cls of statusClasses) el.classList.toggle(cls, cls === info?.cls);
@@ -1970,7 +1977,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		const paths = statuses.map(status => status.path);
 		const marked = [];
 		for (const relativePath of paths) {
-			const vaultPath = this.getVaultRelativeForStatus(relativePath);
+			const vaultPath = vaultPathKey(this.getVaultRelativeForStatus(relativePath));
 			if (vaultPath && !this.uploadingVaultPaths.has(vaultPath)) {
 				this.uploadingVaultPaths.add(vaultPath);
 				marked.push(vaultPath);
