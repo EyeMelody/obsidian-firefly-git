@@ -766,11 +766,14 @@ class ImageUploadProgressModal extends Modal {
 			row.bar.style.background = "var(--text-error)";
 		}
 	}
-	finish(successCount) {
-		this.summaryEl.setText("处理完成：" + successCount + " / " + this.total + " 张图片成功");
+	finish() {
+		if (this.summaryEl) this.close();
 	}
 	onClose() {
 		this.contentEl.empty();
+		this.summaryEl = null;
+		this.listEl = null;
+		this.rows.length = 0;
 	}
 }
 
@@ -1091,7 +1094,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
                 await this.processSingleImage(file, mode, target, progress, current, sourcePath, links, attachments);
             }
         } finally {
-            if (progress) progress.finish(links.length);
+            if (progress) progress.finish();
             if (notice && typeof notice.hide === "function") notice.hide();
             insert(links.join("\n"), attachments);
         }

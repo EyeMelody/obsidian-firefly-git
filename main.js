@@ -2473,11 +2473,14 @@ var ImageUploadProgressModal = class extends Modal {
       row.bar.style.background = "var(--text-error)";
     }
   }
-  finish(successCount) {
-    this.summaryEl.setText("\u5904\u7406\u5B8C\u6210\uFF1A" + successCount + " / " + this.total + " \u5F20\u56FE\u7247\u6210\u529F");
+  finish() {
+    if (this.summaryEl) this.close();
   }
   onClose() {
     this.contentEl.empty();
+    this.summaryEl = null;
+    this.listEl = null;
+    this.rows.length = 0;
   }
 };
 var FireFlyGitPlugin = class extends Plugin {
@@ -2804,7 +2807,7 @@ var FireFlyGitPlugin = class extends Plugin {
         await this.processSingleImage(file, mode, target, progress, current, sourcePath, links, attachments);
       }
     } finally {
-      if (progress) progress.finish(links.length);
+      if (progress) progress.finish();
       if (notice && typeof notice.hide === "function") notice.hide();
       insert(links.join("\n"), attachments);
     }
