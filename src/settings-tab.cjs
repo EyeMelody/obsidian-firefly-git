@@ -4,6 +4,8 @@ const { Modal, Notice, Setting, PluginSettingTab } = require("obsidian");
 const { listGitRemotes, listGitBranches } = require("./git-core.cjs");
 const { IMAGE_TARGET_LABELS, normalizeImageStore, getImageConfig, sanitizeFolderName } = require("./settings-model.cjs");
 
+const IMAGE_PATH_VARIABLES_URL = "https://github.com/EyeMelody/obsidian-firefly-git/blob/main/README.md#模板变量";
+
 function shortenRemoteLabel(url) {
 	const raw = String(url || "").trim();
 	if (!raw) return "";
@@ -561,6 +563,15 @@ if (store === "LOCAL") {
 				name: name,
 				desc: description,
 				render: function (setting) {
+					if (key === "path") {
+						setting.addExtraButton(function (button) {
+							button.setIcon("book-open")
+								.setTooltip("查看模板变量说明（GitHub）")
+								.onClick(function () {
+									window.open(IMAGE_PATH_VARIABLES_URL, "_blank", "noopener,noreferrer");
+								});
+						});
+					}
 					setting.addText(function (text) {
 						text.setPlaceholder(placeholder).setValue(String(config[key] || ""));
 						if (secret) text.inputEl.type = "password";

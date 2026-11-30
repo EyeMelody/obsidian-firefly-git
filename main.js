@@ -376,6 +376,7 @@ var require_settings_tab = __commonJS({
     var { Modal: Modal2, Notice: Notice2, Setting, PluginSettingTab } = require("obsidian");
     var { listGitRemotes, listGitBranches } = require_git_core();
     var { IMAGE_TARGET_LABELS, normalizeImageStore: normalizeImageStore2, getImageConfig: getImageConfig2, sanitizeFolderName: sanitizeFolderName2 } = require_settings_model();
+    var IMAGE_PATH_VARIABLES_URL = "https://github.com/EyeMelody/obsidian-firefly-git/blob/main/README.md#\u6A21\u677F\u53D8\u91CF";
     function shortenRemoteLabel(url) {
       const raw = String(url || "").trim();
       if (!raw) return "";
@@ -936,6 +937,13 @@ var require_settings_tab = __commonJS({
             name,
             desc: description,
             render: function(setting) {
+              if (key === "path") {
+                setting.addExtraButton(function(button) {
+                  button.setIcon("book-open").setTooltip("\u67E5\u770B\u6A21\u677F\u53D8\u91CF\u8BF4\u660E\uFF08GitHub\uFF09").onClick(function() {
+                    window.open(IMAGE_PATH_VARIABLES_URL, "_blank", "noopener,noreferrer");
+                  });
+                });
+              }
               setting.addText(function(text) {
                 text.setPlaceholder(placeholder).setValue(String(config[key] || ""));
                 if (secret) text.inputEl.type = "password";
