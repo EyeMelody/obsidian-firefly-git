@@ -917,7 +917,7 @@ getImageSectionFolder(sourcePath) {
         const sections = this.getSections();
         for (const section of sections) {
             const prefix = root + "/" + section.folder;
-            if (raw === prefix || raw.indexOf(prefix + "/") === 0) return prefix;
+            if (vaultPathKey(raw) === vaultPathKey(prefix) || vaultPathKey(raw).startsWith(vaultPathKey(prefix + "/"))) return prefix;
         }
         if (raw.indexOf(root + "/") === 0) {
             const parts = raw.slice(root.length + 1).split("/");
@@ -931,11 +931,15 @@ getImageSectionFolder(sourcePath) {
         const raw = String(sourcePath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
         const noteDir = raw ? path.posix.dirname(raw) : "";
         let folder = "";
-        if (noteDir && noteDir !== sectionPath && noteDir.indexOf(sectionPath + "/") === 0) {
+        if (vaultPathKey(noteDir).startsWith(vaultPathKey(sectionPath + "/"))) {
             folder = noteDir.slice(sectionPath.length + 1);
         }
-        const section = sectionPath.split("/").filter(Boolean).pop() || "";
-        return { section: section, folder: folder };
+        const section = sectionForVaultPath(sectionPath, this.getSections(), this.getRootFolderName());
+        return {
+            repoSection: section ? path.posix.basename(section.repoSub) : "",
+            mappedSection: path.posix.basename(sectionPath),
+            folder,
+        };
     }
     getLocalImageFolder(sourcePath) {
         const configured = String(this.settings.imageLocalFolder || "").trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\/{2,}/g, "/");
@@ -1436,10 +1440,22 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 	}
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		let migratedImagePath = false;
 		["r2Setting", "awsS3Setting", "ossSetting", "cosSetting"].forEach((key) => {
 			this.settings[key] = Object.assign({}, DEFAULT_SETTINGS[key], this.settings[key] || {});
-			if (!trimSetting(this.settings[key].path) || trimSetting(this.settings[key].path) === "{section}/assets/images/{folder}/{filename}") this.settings[key].path = DEFAULT_IMAGE_OBJECT_PATH;
+			const template = trimSetting(this.settings[key].path);
+			if (!template) this.settings[key].path = DEFAULT_IMAGE_OBJECT_PATH;
+			else if (template.includes("{section}")) {
+				this.settings[key].path = template === "{section}/assets/images/{folder}/{filename}"
+					? DEFAULT_IMAGE_OBJECT_PATH
+					: template.replaceAll("{section}", "{mapped-section}");
+				migratedImagePath = true;
+			}
 		});
+		if (migratedImagePath) {
+			try { await this.saveData(this.settings); }
+			catch (error) { this.appendRuntimeLog("WARN", "保存图床路径模板迁移失败", gitErrorMessage(error)); }
+		}
 		this.environmentCache = this.readEnvironmentCache();
 		this.lastRootFolderName = this.getRootFolderName();
 		if (!this.settings.mappingSignature) {

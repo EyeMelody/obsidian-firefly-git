@@ -1,6 +1,6 @@
 "use strict";
 
-const DEFAULT_IMAGE_OBJECT_PATH = "assets/images/{section}/{folder}/{filename}";
+const DEFAULT_IMAGE_OBJECT_PATH = "assets/images/{mapped-section}/{folder}/{filename}";
 
 const DEFAULT_SETTINGS = {
 	blogRepositoryPath: "",

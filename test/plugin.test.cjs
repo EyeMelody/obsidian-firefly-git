@@ -195,6 +195,39 @@ test("已有三项映射时只补建 Gallery，并保留原来的自定义名称
 	assert.equal(indexed.length, 1);
 });
 
+test("图床模板区分仓库分区和映射名称，并迁移旧模板", async () => {
+	const key = "assets/posts/Articles/ai-art/picture.png";
+	const requestUrl = async request => {
+		if (request.method === "PUT") return { status: 200 };
+		return { status: 200, text: "<ListBucketResult><Key>" + key + "</Key><Key>assets/other.png</Key></ListBucketResult>" };
+	};
+	const plugin = loadPlugin({ requestUrl });
+	plugin.loadData = async () => ({
+		folderPosts: "Articles",
+		r2Setting: { path: "old/{section}/{filename}" },
+	});
+	plugin.readEnvironmentCache = () => null;
+	plugin.getVaultBasePath = () => "";
+	let savedTemplate;
+	plugin.saveData = async settings => { savedTemplate = settings.r2Setting.path; };
+	await plugin.loadSettings();
+	assert.equal(savedTemplate, "old/{mapped-section}/{filename}");
+	assert.deepEqual(plugin.getImageUploadPathContext("FireFly/Gallery/album/urls.txt"), {
+		repoSection: "gallery", mappedSection: "Gallery", folder: "album",
+	});
+	const config = {
+		bucketName: "test-bucket", endpoint: "https://store.example.invalid",
+		accessKeyId: "test", secretAccessKey: "fixture",
+		path: "assets/{repo-section}/{mapped-section}/{folder}/{filename}",
+	};
+	plugin.settings.r2Setting = config;
+	const image = { name: "picture.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
+	assert.equal(await plugin.uploadImageToStore(image, "CLOUDFLARE_R2", "FireFly/Articles/ai-art/example.md"),
+		"https://store.example.invalid/test-bucket/" + key);
+	const store = createHostLoader({ requestUrl })(require.resolve("../src/image-store.cjs"));
+	assert.deepEqual(await store.listRemoteImageObjects("CLOUDFLARE_R2", config), [key]);
+});
+
 test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", async () => {
 	const requests = [];
 	const plugin = loadPlugin({ requestUrl: async request => {

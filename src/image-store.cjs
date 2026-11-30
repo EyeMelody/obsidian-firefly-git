@@ -63,11 +63,12 @@ function randomSegment() {
 	return out;
 }
 
+const IMAGE_PATH_VARIABLES = /(\{(?:year|mon|day|random|filename|repo-section|mapped-section|folder)\})/g;
+
 function createImageObjectKey(pathTemplate, fileName, context) {
 	const now = new Date();
 	const sourceName = String(fileName || "image").trim() || "image";
 	const vars = context || {};
-	const sectionName = String(vars.section || "").trim();
 	const folderName = String(vars.folder || "").trim().replace(/^\/+|\/+$/g, "");
 	let template = String(pathTemplate || "").trim() || DEFAULT_IMAGE_OBJECT_PATH;
 	if (template.indexOf("{filename}") === -1 && template.indexOf("{random}") === -1) {
@@ -79,11 +80,12 @@ function createImageObjectKey(pathTemplate, fileName, context) {
 		"{day}": pad2(now.getDate()),
 		"{random}": randomSegment(),
 		"{filename}": sourceName,
-		"{section}": sectionName,
+		"{repo-section}": String(vars.repoSection || "").trim(),
+		"{mapped-section}": String(vars.mappedSection || "").trim(),
 		"{folder}": folderName,
 	};
-	return template.replace(/\{(year|mon|day|random|filename|section|folder)\}/g, function (match) {
-		return replacements[match] === undefined ? match : replacements[match];
+	return template.replace(IMAGE_PATH_VARIABLES, function (match) {
+		return replacements[match];
 	}).replace(/\/{2,}/g, "/").replace(/^\/+/, "");
 }
 
@@ -302,13 +304,13 @@ function buildImagePathMatcher(pathTemplate) {
 	if (template.indexOf("{filename}") === -1 && template.indexOf("{random}") === -1) {
 		template = template.replace(/\/+$/, "") + "/{filename}";
 	}
-	const parts = template.split(/(\{(?:year|mon|day|random|filename|section|folder)\})/g);
+	const parts = template.split(IMAGE_PATH_VARIABLES);
 	let pattern = "";
 	parts.forEach(function (part) {
 		if (!part) return;
 		if (part === "{filename}") pattern += "[^/]+";
 		else if (part === "{folder}") pattern += ".*?";
-		else if (part === "{section}") pattern += "[^/]+";
+		else if (part === "{repo-section}" || part === "{mapped-section}") pattern += "[^/]+";
 		else if (part === "{year}" || part === "{mon}" || part === "{day}") pattern += "\\d+";
 		else if (part === "{random}") pattern += "[A-Za-z0-9]+";
 		else pattern += escapeRegex(part);

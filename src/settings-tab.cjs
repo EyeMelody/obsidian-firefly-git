@@ -593,7 +593,7 @@ if (store === "LOCAL") {
 			addField("访问密钥", "您的访问密钥", "请输入SecretKey", "secretKey", true);
 			addField("存储桶名称", "您的存储桶名称", "请输入Bucket", "bucket", false);
 		}
-		addField("目标路径", "图片存储路径；支持 {year} {mon} {day} {random} {section} {folder} {filename} 变量", "请输入图片存储路径", "path", false);
+		addField("目标路径", "支持 {repo-section}、{mapped-section}、{folder}、{filename}、{year}、{mon}、{day}、{random}", "请输入图片存储路径", "path", false);
 		addField("自定义域名", "公开访问域名；会通过填写的域名来对图片进行访问", "请输入公开访问域名", "customDomainName", false);
 		return fields;
 	}

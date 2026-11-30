@@ -20,6 +20,26 @@ FireFly Git 是一个面向 FireFly 博客的 Obsidian 桌面插件。它把博�
 
 将 `manifest.json`、`main.js`、`styles.css` 和 `firefly-obsidian-gray.svg` 放入笔记库的 `.obsidian/plugins/firefly-git/`，在 Obsidian 的第三方插件设置中启用 FireFly Git。然后在插件设置中选择本地 FireFly 博客仓库，并建立目录映射。
 
+## 模板变量
+
+在「图片管理 → 图片存储 → 目标路径」中可以使用模板变量。
+
+| 变量 | 取值 | 示例 |
+|---|---|---|
+| `{repo-section}` | 博客仓库中实际的分区目录名 | `posts` |
+| `{mapped-section}` | 插件映射的分区目录名 | `Posts` |
+| `{folder}` | 当前笔记相对于分区根目录的子目录。笔记位于分区根目录时为空 | `folder/sub-folder` |
+| `{filename}` | 图片原始文件名，含扩展名 | `cover.png` |
+| `{year}` | 图片上传当天的年份 | `2026` |
+| `{mon}` | 图片上传当天的月份 | `05` |
+| `{day}` | 图片上传当天的日期 | `08` |
+| `{random}` | 20 位随机字母和数字 | `aB3dE5fG7hJ9kL2mN4pQ` |
+
+例如，博客仓库中的 `src/content/posts/folder/example.md` 映射为 `Firefly/Posts/folder/example.md` 时，上传 `cover.png` 会生成以下路径。
+
+- `assets/images/{repo-section}/{folder}/{filename}` → `assets/images/posts/folder/cover.png`
+- `assets/images/{mapped-section}/{folder}/{filename}` → `assets/images/Posts/folder/cover.png`
+
 ## 开发
 
 ```sh

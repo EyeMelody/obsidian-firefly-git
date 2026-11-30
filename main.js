@@ -300,7 +300,7 @@ var require_git_core = __commonJS({
 var require_settings_model = __commonJS({
   "src/settings-model.cjs"(exports2, module2) {
     "use strict";
-    var DEFAULT_IMAGE_OBJECT_PATH2 = "assets/images/{section}/{folder}/{filename}";
+    var DEFAULT_IMAGE_OBJECT_PATH2 = "assets/images/{mapped-section}/{folder}/{filename}";
     var DEFAULT_SETTINGS2 = {
       blogRepositoryPath: "",
       remote: "origin",
@@ -968,7 +968,7 @@ var require_settings_tab = __commonJS({
           addField("\u8BBF\u95EE\u5BC6\u94A5", "\u60A8\u7684\u8BBF\u95EE\u5BC6\u94A5", "\u8BF7\u8F93\u5165SecretKey", "secretKey", true);
           addField("\u5B58\u50A8\u6876\u540D\u79F0", "\u60A8\u7684\u5B58\u50A8\u6876\u540D\u79F0", "\u8BF7\u8F93\u5165Bucket", "bucket", false);
         }
-        addField("\u76EE\u6807\u8DEF\u5F84", "\u56FE\u7247\u5B58\u50A8\u8DEF\u5F84\uFF1B\u652F\u6301 {year} {mon} {day} {random} {section} {folder} {filename} \u53D8\u91CF", "\u8BF7\u8F93\u5165\u56FE\u7247\u5B58\u50A8\u8DEF\u5F84", "path", false);
+        addField("\u76EE\u6807\u8DEF\u5F84", "\u652F\u6301 {repo-section}\u3001{mapped-section}\u3001{folder}\u3001{filename}\u3001{year}\u3001{mon}\u3001{day}\u3001{random}", "\u8BF7\u8F93\u5165\u56FE\u7247\u5B58\u50A8\u8DEF\u5F84", "path", false);
         addField("\u81EA\u5B9A\u4E49\u57DF\u540D", "\u516C\u5F00\u8BBF\u95EE\u57DF\u540D\uFF1B\u4F1A\u901A\u8FC7\u586B\u5199\u7684\u57DF\u540D\u6765\u5BF9\u56FE\u7247\u8FDB\u884C\u8BBF\u95EE", "\u8BF7\u8F93\u5165\u516C\u5F00\u8BBF\u95EE\u57DF\u540D", "customDomainName", false);
         return fields;
       }
@@ -1242,11 +1242,11 @@ var require_image_store = __commonJS({
       for (let index = 0; index < 20; index += 1) out += chars.charAt(Math.floor(Math.random() * chars.length));
       return out;
     }
+    var IMAGE_PATH_VARIABLES = /(\{(?:year|mon|day|random|filename|repo-section|mapped-section|folder)\})/g;
     function createImageObjectKey(pathTemplate, fileName, context) {
       const now = /* @__PURE__ */ new Date();
       const sourceName = String(fileName || "image").trim() || "image";
       const vars = context || {};
-      const sectionName = String(vars.section || "").trim();
       const folderName = String(vars.folder || "").trim().replace(/^\/+|\/+$/g, "");
       let template = String(pathTemplate || "").trim() || DEFAULT_IMAGE_OBJECT_PATH2;
       if (template.indexOf("{filename}") === -1 && template.indexOf("{random}") === -1) {
@@ -1258,11 +1258,12 @@ var require_image_store = __commonJS({
         "{day}": pad2(now.getDate()),
         "{random}": randomSegment(),
         "{filename}": sourceName,
-        "{section}": sectionName,
+        "{repo-section}": String(vars.repoSection || "").trim(),
+        "{mapped-section}": String(vars.mappedSection || "").trim(),
         "{folder}": folderName
       };
-      return template.replace(/\{(year|mon|day|random|filename|section|folder)\}/g, function(match) {
-        return replacements[match] === void 0 ? match : replacements[match];
+      return template.replace(IMAGE_PATH_VARIABLES, function(match) {
+        return replacements[match];
       }).replace(/\/{2,}/g, "/").replace(/^\/+/, "");
     }
     function encodeImageKeyPath(key) {
@@ -1462,13 +1463,13 @@ var require_image_store = __commonJS({
       if (template.indexOf("{filename}") === -1 && template.indexOf("{random}") === -1) {
         template = template.replace(/\/+$/, "") + "/{filename}";
       }
-      const parts = template.split(/(\{(?:year|mon|day|random|filename|section|folder)\})/g);
+      const parts = template.split(IMAGE_PATH_VARIABLES);
       let pattern = "";
       parts.forEach(function(part) {
         if (!part) return;
         if (part === "{filename}") pattern += "[^/]+";
         else if (part === "{folder}") pattern += ".*?";
-        else if (part === "{section}") pattern += "[^/]+";
+        else if (part === "{repo-section}" || part === "{mapped-section}") pattern += "[^/]+";
         else if (part === "{year}" || part === "{mon}" || part === "{day}") pattern += "\\d+";
         else if (part === "{random}") pattern += "[A-Za-z0-9]+";
         else pattern += escapeRegex(part);
@@ -2628,7 +2629,7 @@ var FireFlyGitPlugin = class extends Plugin {
     const sections = this.getSections();
     for (const section of sections) {
       const prefix = root + "/" + section.folder;
-      if (raw === prefix || raw.indexOf(prefix + "/") === 0) return prefix;
+      if (vaultPathKey(raw) === vaultPathKey(prefix) || vaultPathKey(raw).startsWith(vaultPathKey(prefix + "/"))) return prefix;
     }
     if (raw.indexOf(root + "/") === 0) {
       const parts = raw.slice(root.length + 1).split("/");
@@ -2642,11 +2643,15 @@ var FireFlyGitPlugin = class extends Plugin {
     const raw = String(sourcePath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
     const noteDir = raw ? path.posix.dirname(raw) : "";
     let folder = "";
-    if (noteDir && noteDir !== sectionPath && noteDir.indexOf(sectionPath + "/") === 0) {
+    if (vaultPathKey(noteDir).startsWith(vaultPathKey(sectionPath + "/"))) {
       folder = noteDir.slice(sectionPath.length + 1);
     }
-    const section = sectionPath.split("/").filter(Boolean).pop() || "";
-    return { section, folder };
+    const section = sectionForVaultPath(sectionPath, this.getSections(), this.getRootFolderName());
+    return {
+      repoSection: section ? path.posix.basename(section.repoSub) : "",
+      mappedSection: path.posix.basename(sectionPath),
+      folder
+    };
   }
   getLocalImageFolder(sourcePath) {
     const configured = String(this.settings.imageLocalFolder || "").trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\/{2,}/g, "/");
@@ -3172,10 +3177,23 @@ var FireFlyGitPlugin = class extends Plugin {
   }
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    let migratedImagePath = false;
     ["r2Setting", "awsS3Setting", "ossSetting", "cosSetting"].forEach((key) => {
       this.settings[key] = Object.assign({}, DEFAULT_SETTINGS[key], this.settings[key] || {});
-      if (!trimSetting(this.settings[key].path) || trimSetting(this.settings[key].path) === "{section}/assets/images/{folder}/{filename}") this.settings[key].path = DEFAULT_IMAGE_OBJECT_PATH;
+      const template = trimSetting(this.settings[key].path);
+      if (!template) this.settings[key].path = DEFAULT_IMAGE_OBJECT_PATH;
+      else if (template.includes("{section}")) {
+        this.settings[key].path = template === "{section}/assets/images/{folder}/{filename}" ? DEFAULT_IMAGE_OBJECT_PATH : template.replaceAll("{section}", "{mapped-section}");
+        migratedImagePath = true;
+      }
     });
+    if (migratedImagePath) {
+      try {
+        await this.saveData(this.settings);
+      } catch (error) {
+        this.appendRuntimeLog("WARN", "\u4FDD\u5B58\u56FE\u5E8A\u8DEF\u5F84\u6A21\u677F\u8FC1\u79FB\u5931\u8D25", gitErrorMessage(error));
+      }
+    }
     this.environmentCache = this.readEnvironmentCache();
     this.lastRootFolderName = this.getRootFolderName();
     if (!this.settings.mappingSignature) {
