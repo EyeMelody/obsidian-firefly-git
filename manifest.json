@@ -1,7 +1,7 @@
 {
   "id": "firefly-git",
   "name": "FireFly Git",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "minAppVersion": "1.13.0",
   "description": "管理 FireFly 博客仓库：目录链接、Git 改动、diff、勾选 commit/push，在文件树标注 FireFly 内容，并支持内嵌图床自动上传。基于 Deanyu148/firefly_sync 修改。",
   "author": "custom",
