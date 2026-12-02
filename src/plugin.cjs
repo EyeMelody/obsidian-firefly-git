@@ -22,7 +22,7 @@ const {
 	commitAndPush,
 	pathExists,
 } = require("./git-core.cjs");
-const FireFlyGitSettingTab = require("./settings-tab.cjs");
+const FireflyGitSettingTab = require("./settings-tab.cjs");
 const { installRootSort } = require("./file-explorer.cjs");
 const {
 	DEFAULT_IMAGE_OBJECT_PATH,
@@ -289,7 +289,7 @@ function colorWithAlpha(color, alpha) {
 	return text;
 }
 
-async function readFireFlyThemePalette(repositoryPath) {
+async function readFireflyThemePalette(repositoryPath) {
 	let hue = 168;
 	let lightPrimary = "oklch(0.70 0.14 var(--hue))";
 	let darkPrimary = "oklch(0.75 0.14 var(--hue))";
@@ -347,7 +347,7 @@ async function validateFireflyRepository(repositoryPath) {
 	for (const rel of required) {
 		if (!(await pathExists(path.join(repositoryPath, rel)))) missing.push(rel);
 	}
-	if (missing.length > 0) throw new Error("缺少 FireFly 项目标志：" + missing.join("、"));
+	if (missing.length > 0) throw new Error("缺少 Firefly 项目标志：" + missing.join("、"));
 	return true;
 }
 
@@ -623,7 +623,7 @@ class CommitModal extends Modal {
 	}
 }
 
-class FireFlyGitView extends ItemView {
+class FireflyGitView extends ItemView {
 	constructor(leaf, plugin) {
 		super(leaf);
 		this.plugin = plugin;
@@ -632,7 +632,7 @@ class FireFlyGitView extends ItemView {
 		return VIEW_TYPE;
 	}
 	getDisplayText() {
-		return "FireFly Git";
+		return "Firefly Git";
 	}
 	getIcon() {
 		return this.plugin.activeRibbonIconId || "git-pull-request";
@@ -653,7 +653,7 @@ class FireFlyGitView extends ItemView {
 		const toolbar = panel.createDiv({ cls: "firefly-sync-toolbar" });
 		const icon = toolbar.createSpan({ cls: "firefly-sync-toolbar-icon" });
 		setIcon(icon, this.plugin.activeRibbonIconId || "git-pull-request");
-		toolbar.createSpan({ cls: "firefly-sync-title", text: "FireFly Git" });
+		toolbar.createSpan({ cls: "firefly-sync-title", text: "Firefly Git" });
 		const self = this;
 		const refresh = toolbar.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "刷新" } });
 		setIcon(refresh, "refresh-cw");
@@ -777,7 +777,7 @@ class ImageUploadProgressModal extends Modal {
 	}
 }
 
-class FireFlyGitPlugin extends Plugin {
+class FireflyGitPlugin extends Plugin {
 	constructor(app, manifest) {
 		super(app, manifest);
 		this.settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -813,14 +813,14 @@ class FireFlyGitPlugin extends Plugin {
 		await this.upgradeGalleryMapping();
 		this.registerEditorExtension(imageRanges);
 		this.pruneRuntimeLogs();
-		this.appendRuntimeLog("INFO", "FireFly Git 插件启动", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
+		this.appendRuntimeLog("INFO", "Firefly Git 插件启动", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
 		await this.reloadThemePalette();
-		this.settingTab = new FireFlyGitSettingTab(this.app, this);
+		this.settingTab = new FireflyGitSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		const self = this;
 		this.addCommand({
 			id: "open-panel",
-			name: "打开 FireFly Git 面板",
+			name: "打开 Firefly Git 面板",
 			callback: function () { void self.activateView(); },
 		});
 		this.addCommand({
@@ -830,12 +830,12 @@ class FireFlyGitPlugin extends Plugin {
 		});
 		this.addCommand({
 			id: "ensure-links",
-			name: "创建/修复 FireFly 目录链接",
+			name: "创建/修复 Firefly 目录链接",
 			callback: function () { void self.saveAndEnsureLinks(); },
 		});
 		this.addCommand({
 			id: "remove-links",
-			name: "移除 FireFly 目录链接",
+			name: "移除 Firefly 目录链接",
 			callback: function () { void self.removeDirectoryLinksWithNotice(); },
 		});
 		this.addCommand({
@@ -851,7 +851,7 @@ class FireFlyGitPlugin extends Plugin {
 		});
 		*/
 		await this.refreshRibbonIcon();
-		this.registerView(VIEW_TYPE, function (leaf) { return new FireFlyGitView(leaf, self); });
+		this.registerView(VIEW_TYPE, function (leaf) { return new FireflyGitView(leaf, self); });
 		this.startFileExplorerDecorator();
 		window.setTimeout(function () { void self.refreshStatus(false); }, 1500);
 		this.registerEvent(this.app.vault.on("modify", function (file) {
@@ -879,7 +879,7 @@ class FireFlyGitPlugin extends Plugin {
 		*/
 	}
 	onunload() {
-		this.appendRuntimeLog("INFO", "FireFly Git 插件卸载");
+		this.appendRuntimeLog("INFO", "Firefly Git 插件卸载");
 		if (this.statusRefreshTimer) {
 			window.clearTimeout(this.statusRefreshTimer);
 			this.statusRefreshTimer = null;
@@ -1274,7 +1274,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 			} catch (error) {}
 			fsNative.appendFileSync(file, line + "\n", "utf8");
 		} catch (error) {
-			console.debug("FireFly Git 日志写入失败", error);
+			console.debug("Firefly Git 日志写入失败", error);
 		}
 	}
 	async openLogFile() {
@@ -1375,7 +1375,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		this.activeRibbonIconId = await this.resolveRibbonIconId();
 		if (!this.ribbonIconEl) {
 			const self = this;
-			this.ribbonIconEl = this.addRibbonIcon(this.activeRibbonIconId, "FireFly Git", function () { void self.activateView(); });
+			this.ribbonIconEl = this.addRibbonIcon(this.activeRibbonIconId, "Firefly Git", function () { void self.activateView(); });
 		} else {
 			setIcon(this.ribbonIconEl, this.activeRibbonIconId);
 		}
@@ -1500,7 +1500,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 	}
 	async reloadThemePalette() {
 		const repositoryPath = this.settings.blogRepositoryPath.trim();
-		this.themePalette = await readFireFlyThemePalette(repositoryPath);
+		this.themePalette = await readFireflyThemePalette(repositoryPath);
 		this.applyThemePalette();
 		this.startThemeWatcher();
 		return this.themePalette;
@@ -1709,7 +1709,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 			await validateFireflyRepository(repositoryPath);
 		} catch (error) {
 			this.appendRuntimeLog("ERROR", "创建目录链接失败：仓库路径无效", { repository: repositoryPath, error: error && error.message ? error.message : String(error) });
-			new Notice("仓库路径不是有效的 FireFly 项目：" + (error && error.message ? error.message : String(error)), 10000);
+			new Notice("仓库路径不是有效的 Firefly 项目：" + (error && error.message ? error.message : String(error)), 10000);
 			return false;
 		}
 		const vaultBase = this.getVaultBasePath();
@@ -1800,7 +1800,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 	async refreshView() {
 		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE);
 		const view = leaves[0] && leaves[0].view;
-		if (view instanceof FireFlyGitView) view.render();
+		if (view instanceof FireflyGitView) view.render();
 	}
 	async getRepoRoot() {
 		const configured = this.settings.blogRepositoryPath.trim();
@@ -1908,6 +1908,7 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 		const map = this.vaultStatusMap || new Map();
 		const sections = this.getSections();
 		const rootName = this.getRootFolderName();
+		const pinEnabled = this.settings.pinFolderToTop !== false;
 		const statusClasses = ["firefly-st-clean", "firefly-st-added", "firefly-st-modified", "firefly-st-deleted", "firefly-st-renamed", "firefly-st-conflict", "firefly-st-uploading"];
 		const uploading = this.uploadingVaultPaths || new Set();
 		container.querySelectorAll(".nav-file-title").forEach(function (el) {
@@ -1947,6 +1948,19 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 				if (tag.textContent !== section.label) tag.textContent = section.label;
 			} else {
 				if (tag) tag.remove();
+			}
+			const pin = el.querySelector(".firefly-root-pin");
+			if (isRootFolder && pinEnabled) {
+				if (!pin) {
+					const icon = document.createElement("span");
+					icon.className = "firefly-root-pin";
+					icon.setAttribute("role", "img");
+					icon.setAttribute("aria-label", "已置顶");
+					setIcon(icon, "pin");
+					tag.after(icon);
+				}
+			} else if (pin) {
+				pin.remove();
 			}
 		});
 	}
@@ -2074,4 +2088,4 @@ handleImageTransfer(evt, editor, view, dataTransfer, sourceKind) {
 	}
 }
 
-module.exports = FireFlyGitPlugin;
+module.exports = FireflyGitPlugin;

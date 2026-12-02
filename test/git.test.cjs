@@ -22,7 +22,7 @@ function fixture() {
 	const write = (name, content) => fs.writeFileSync(path.join(repo, name), content);
 	const publish = (statuses, branch = "main") => commitAndPush(repo, statuses, "publish", "origin", branch, "");
 	git("init", "-b", "main");
-	git("config", "user.name", "FireFly test");
+	git("config", "user.name", "Firefly test");
 	git("config", "user.email", "test@example.invalid");
 	git("config", "commit.gpgsign", "false");
 	git("config", "core.hooksPath", path.join(root, "no-hooks"));

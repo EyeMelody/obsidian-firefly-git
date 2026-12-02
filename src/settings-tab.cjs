@@ -85,7 +85,7 @@ class DirtyImageCleanupModal extends Modal {
 	}
 }
 
-class FireFlyGitSettingTab extends PluginSettingTab {
+class FireflyGitSettingTab extends PluginSettingTab {
 	constructor(app, plugin) {
 		super(app, plugin);
 		this.plugin = plugin;
@@ -103,13 +103,13 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 		const definitions = [
 			{
 				name: "博客仓库尚未设置",
-				desc: "先填写 FireFly 仓库路径，环境检测、目录映射和 Git 设置才会生效。",
+				desc: "先填写 Firefly 仓库路径，环境检测、目录映射和 Git 设置才会生效。",
 				status: "warning",
 				visible: function () { return !String(self.plugin.settings.blogRepositoryPath || "").trim(); }
 			},
 {
                 name: "博客仓库路径",
-                desc: "本地 FireFly 仓库的根目录路径，例如 D:\\FireFly",
+                desc: "本地 Firefly 仓库的根目录路径，例如 D:\\Firefly",
                 render: function (setting) { self.renderRepositoryPath(setting); }
             },
             {
@@ -119,9 +119,9 @@ class FireFlyGitSettingTab extends PluginSettingTab {
             {
                 type: "page",
                 name: "目录映射",
-                desc: "将本地 FireFly 仓库的文章目录映射到当前工作区中",
+                desc: "将本地 Firefly 仓库的文章目录映射到当前工作区中",
                 items: [
-                    self.createFolderNameDefinition("工作目录名称", "folderRoot", "FireFly", "存放 FireFly 仓库中的父文件夹名称"),
+                    self.createFolderNameDefinition("工作目录名称", "folderRoot", "Firefly", "存放 Firefly 仓库中的父文件夹名称"),
                     self.createFolderNameDefinition("文章目录名称", "folderPosts", "Posts", "Posts 目录的映射名称"),
                     self.createFolderNameDefinition("动态目录名称", "folderDynamic", "Dynamic", "Dynamic 目录的映射名称"),
                     self.createFolderNameDefinition("项目目录名称", "folderProjects", "Projects", "Projects 目录的映射名称"),
@@ -135,7 +135,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "远程仓库",
-						desc: "选择 FireFly 的远程仓库",
+						desc: "选择 Firefly 的远程仓库",
 						render: function (setting) {
 							setting.addDropdown(function (dropdown) {
 								self.remoteDropdown = dropdown;
@@ -298,7 +298,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
                                 name: "启用图片清理",
                                 render: function (setting) {
                                     setting.descEl.empty();
-                                    setting.descEl.appendText("除非开启此选项，否则FireFly Git不会删除任何图片。");
+                                    setting.descEl.appendText("除非开启此选项，否则Firefly Git不会删除任何图片。");
                                     const warning = setting.descEl.createEl("span", { text: "作者不对任何图片清理负责。请确保您有图片的备份。" });
                                     warning.style.color = "var(--text-warning)";
                                     setting.addToggle(function (toggle) {
@@ -364,7 +364,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "保存后自动发布",
-						desc: "在 FireFly 的工作目录内保存文章后，会自动提交并推送该文章。",
+						desc: "在 Firefly 的工作目录内保存文章后，会自动提交并推送该文章。",
 						render: function (setting) {
 							setting.addToggle(function (toggle) {
 								toggle.setValue(Boolean(self.plugin.settings.autoPublishOnSave)).onChange(async function (value) {
@@ -376,7 +376,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 					},
 					{
 						name: "文件夹置顶",
-						desc: "将 FireFly 的工作目录固定到文件列表的顶部。",
+						desc: "将 Firefly 的工作目录固定到文件列表的顶部。",
 						render: function (setting) {
 							setting.addToggle(function (toggle) {
 								toggle.setValue(self.plugin.settings.pinFolderToTop !== false).onChange(async function (value) {
@@ -405,7 +405,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 					},
 					{
 						name: "插件目录",
-						desc: "打开 FireFly Git 插件所在的本地目录。",
+						desc: "打开 Firefly Git 插件所在的本地目录。",
 						render: function (setting) {
 							setting.addButton(function (button) {
 								button.setButtonText("打开目录").onClick(async function () {
@@ -499,7 +499,7 @@ class FireFlyGitSettingTab extends PluginSettingTab {
 		const self = this;
 		return {
 			name: name,
-			desc: description || ("FireFly 根目录下的映射文件夹名，默认 " + defaultName),
+			desc: description || ("Firefly 根目录下的映射文件夹名，默认 " + defaultName),
 			render: function (setting) {
 				setting.addText(function (text) {
 					const input = text.inputEl;
@@ -614,7 +614,7 @@ if (store === "LOCAL") {
 		let repoInput = null;
 		setting.addText(function (text) {
 			repoInput = text.inputEl;
-			text.setPlaceholder("D:/Storage/FireFly")
+			text.setPlaceholder("D:/Storage/Firefly")
 				.setValue(self.plugin.settings.blogRepositoryPath)
 				.onChange(async function (value) {
 					self.plugin.settings.blogRepositoryPath = value.trim();
@@ -650,7 +650,7 @@ if (store === "LOCAL") {
 			return { pill: pill, textEl: textEl };
 		};
 		const gitPill = makePill("Git CLI");
-		const projectPill = makePill("FireFly 项目");
+		const projectPill = makePill("Firefly 项目");
 		const remotePill = makePill("Git 推送");
 		const refreshButton = setting.controlEl.createEl("button", { text: "重新检测" });
 		const linkButton = setting.controlEl.createEl("button", { text: "检测中…" });
@@ -705,7 +705,7 @@ if (store === "LOCAL") {
 		elements.linkButton.textContent = "检测中…";
 		elements.linkButton.classList.remove("mod-cta", "mod-warning");
 		elements.setPill(elements.gitPill, "checking", "Git CLI", "正在检测…");
-		elements.setPill(elements.projectPill, "checking", "FireFly 项目", "正在检测…");
+		elements.setPill(elements.projectPill, "checking", "Firefly 项目", "正在检测…");
 		elements.setPill(elements.remotePill, "checking", "Git 推送", "正在检测…");
 		elements.setMessage("checking", "正在检测环境…");
 		try {
@@ -718,7 +718,7 @@ if (store === "LOCAL") {
 			this.lastMappingMode = mappingChanged ? "rebuild" : (status.links.ready ? "remove" : "create");
 			const gitVersion = String(status.git.version || "").replace(/^git version\s*/i, "").trim();
 			elements.setPill(elements.gitPill, status.git.ok ? "good" : "bad", "Git CLI", status.git.ok ? gitVersion : status.git.error);
-			elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "FireFly 项目", status.project.ok ? "" : status.project.message);
+			elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "Firefly 项目", status.project.ok ? "" : status.project.message);
 			const remoteChecked = status.remote && status.remote.checked;
 			const remoteState = !status.project.ok ? "idle" : (!remoteChecked ? "checking" : (status.remote.ok ? "good" : "bad"));
 			elements.setPill(elements.remotePill, remoteState, "Git 推送", !status.project.ok ? "项目无效，未检测 Git 推送" : (!remoteChecked ? "正在检测…" : (status.remote.ok ? (status.remote.remote + " · " + status.remote.branch + " · 可推送") : self.firstLine(status.remote.message))));
@@ -729,7 +729,7 @@ if (store === "LOCAL") {
 			} else if (!status.remote.ok) {
 				elements.setMessage("info", "Git推送异常：" + self.firstLine(status.remote.message) + (status.links.ready ? "。目录链接已就绪，不影响本地写作。" : "。仍可点击右侧按钮完成文章映射。"));
 			} else if (!status.links.ready) {
-				elements.setMessage("info", "请点击右侧按钮完成FireFly文章映射");
+				elements.setMessage("info", "请点击右侧按钮完成Firefly文章映射");
 			} else {
 				elements.setMessage("hidden", "");
 			}
@@ -739,7 +739,7 @@ if (store === "LOCAL") {
 		} catch (error) {
 			if (requestId !== this.envRequestId) return;
 			elements.setPill(elements.gitPill, "bad", "Git CLI", String(error));
-			elements.setPill(elements.projectPill, "bad", "FireFly 项目", String(error));
+			elements.setPill(elements.projectPill, "bad", "Firefly 项目", String(error));
 			elements.setPill(elements.remotePill, "bad", "Git 推送", String(error));
 			elements.setMessage("bad", "环境检测失败：" + self.firstLine(error));
 			this.lastMappingMode = "create";
@@ -791,4 +791,4 @@ if (store === "LOCAL") {
 	}
 }
 
-module.exports = FireFlyGitSettingTab;
+module.exports = FireflyGitSettingTab;

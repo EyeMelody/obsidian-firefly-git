@@ -309,7 +309,7 @@ var require_settings_model = __commonJS({
       proxyUrl: "",
       autoPublishOnSave: false,
       pinFolderToTop: true,
-      folderRoot: "FireFly",
+      folderRoot: "Firefly",
       folderPosts: "Posts",
       folderDynamic: "Dynamic",
       folderProjects: "Projects",
@@ -329,7 +329,7 @@ var require_settings_model = __commonJS({
       ossSetting: { region: "", accessKeyId: "", accessKeySecret: "", bucket: "", endpoint: "", path: DEFAULT_IMAGE_OBJECT_PATH2, customDomainName: "" },
       cosSetting: { region: "", bucket: "", secretId: "", secretKey: "", path: DEFAULT_IMAGE_OBJECT_PATH2, customDomainName: "" }
     };
-    var DEFAULT_FIREFLY_VAULT_ROOT2 = "FireFly";
+    var DEFAULT_FIREFLY_VAULT_ROOT2 = "Firefly";
     var IMAGE_TARGET_LABELS = {
       LOCAL: "\u672C\u5730",
       CLOUDFLARE_R2: "Cloudflare R2",
@@ -450,7 +450,7 @@ var require_settings_tab = __commonJS({
         this.contentEl.empty();
       }
     };
-    var FireFlyGitSettingTab2 = class extends PluginSettingTab {
+    var FireflyGitSettingTab2 = class extends PluginSettingTab {
       constructor(app, plugin) {
         super(app, plugin);
         this.plugin = plugin;
@@ -467,7 +467,7 @@ var require_settings_tab = __commonJS({
         const definitions = [
           {
             name: "\u535A\u5BA2\u4ED3\u5E93\u5C1A\u672A\u8BBE\u7F6E",
-            desc: "\u5148\u586B\u5199 FireFly \u4ED3\u5E93\u8DEF\u5F84\uFF0C\u73AF\u5883\u68C0\u6D4B\u3001\u76EE\u5F55\u6620\u5C04\u548C Git \u8BBE\u7F6E\u624D\u4F1A\u751F\u6548\u3002",
+            desc: "\u5148\u586B\u5199 Firefly \u4ED3\u5E93\u8DEF\u5F84\uFF0C\u73AF\u5883\u68C0\u6D4B\u3001\u76EE\u5F55\u6620\u5C04\u548C Git \u8BBE\u7F6E\u624D\u4F1A\u751F\u6548\u3002",
             status: "warning",
             visible: function() {
               return !String(self.plugin.settings.blogRepositoryPath || "").trim();
@@ -475,7 +475,7 @@ var require_settings_tab = __commonJS({
           },
           {
             name: "\u535A\u5BA2\u4ED3\u5E93\u8DEF\u5F84",
-            desc: "\u672C\u5730 FireFly \u4ED3\u5E93\u7684\u6839\u76EE\u5F55\u8DEF\u5F84\uFF0C\u4F8B\u5982 D:\\FireFly",
+            desc: "\u672C\u5730 Firefly \u4ED3\u5E93\u7684\u6839\u76EE\u5F55\u8DEF\u5F84\uFF0C\u4F8B\u5982 D:\\Firefly",
             render: function(setting) {
               self.renderRepositoryPath(setting);
             }
@@ -489,9 +489,9 @@ var require_settings_tab = __commonJS({
           {
             type: "page",
             name: "\u76EE\u5F55\u6620\u5C04",
-            desc: "\u5C06\u672C\u5730 FireFly \u4ED3\u5E93\u7684\u6587\u7AE0\u76EE\u5F55\u6620\u5C04\u5230\u5F53\u524D\u5DE5\u4F5C\u533A\u4E2D",
+            desc: "\u5C06\u672C\u5730 Firefly \u4ED3\u5E93\u7684\u6587\u7AE0\u76EE\u5F55\u6620\u5C04\u5230\u5F53\u524D\u5DE5\u4F5C\u533A\u4E2D",
             items: [
-              self.createFolderNameDefinition("\u5DE5\u4F5C\u76EE\u5F55\u540D\u79F0", "folderRoot", "FireFly", "\u5B58\u653E FireFly \u4ED3\u5E93\u4E2D\u7684\u7236\u6587\u4EF6\u5939\u540D\u79F0"),
+              self.createFolderNameDefinition("\u5DE5\u4F5C\u76EE\u5F55\u540D\u79F0", "folderRoot", "Firefly", "\u5B58\u653E Firefly \u4ED3\u5E93\u4E2D\u7684\u7236\u6587\u4EF6\u5939\u540D\u79F0"),
               self.createFolderNameDefinition("\u6587\u7AE0\u76EE\u5F55\u540D\u79F0", "folderPosts", "Posts", "Posts \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
               self.createFolderNameDefinition("\u52A8\u6001\u76EE\u5F55\u540D\u79F0", "folderDynamic", "Dynamic", "Dynamic \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
               self.createFolderNameDefinition("\u9879\u76EE\u76EE\u5F55\u540D\u79F0", "folderProjects", "Projects", "Projects \u76EE\u5F55\u7684\u6620\u5C04\u540D\u79F0"),
@@ -505,7 +505,7 @@ var require_settings_tab = __commonJS({
             items: [
               {
                 name: "\u8FDC\u7A0B\u4ED3\u5E93",
-                desc: "\u9009\u62E9 FireFly \u7684\u8FDC\u7A0B\u4ED3\u5E93",
+                desc: "\u9009\u62E9 Firefly \u7684\u8FDC\u7A0B\u4ED3\u5E93",
                 render: function(setting) {
                   setting.addDropdown(function(dropdown) {
                     self.remoteDropdown = dropdown;
@@ -668,7 +668,7 @@ var require_settings_tab = __commonJS({
                           name: "启用图片清理",
                           render: function (setting) {
                               setting.descEl.empty();
-                              setting.descEl.appendText("除非开启此选项，否则FireFly Git不会删除任何图片。");
+                              setting.descEl.appendText("除非开启此选项，否则Firefly Git不会删除任何图片。");
                               const warning = setting.descEl.createEl("span", { text: "作者不对任何图片清理负责。请确保您有图片的备份。" });
                               warning.style.color = "var(--text-warning)";
                               setting.addToggle(function (toggle) {
@@ -734,7 +734,7 @@ var require_settings_tab = __commonJS({
             items: [
               {
                 name: "\u4FDD\u5B58\u540E\u81EA\u52A8\u53D1\u5E03",
-                desc: "\u5728 FireFly \u7684\u5DE5\u4F5C\u76EE\u5F55\u5185\u4FDD\u5B58\u6587\u7AE0\u540E\uFF0C\u4F1A\u81EA\u52A8\u63D0\u4EA4\u5E76\u63A8\u9001\u8BE5\u6587\u7AE0\u3002",
+                desc: "\u5728 Firefly \u7684\u5DE5\u4F5C\u76EE\u5F55\u5185\u4FDD\u5B58\u6587\u7AE0\u540E\uFF0C\u4F1A\u81EA\u52A8\u63D0\u4EA4\u5E76\u63A8\u9001\u8BE5\u6587\u7AE0\u3002",
                 render: function(setting) {
                   setting.addToggle(function(toggle) {
                     toggle.setValue(Boolean(self.plugin.settings.autoPublishOnSave)).onChange(async function(value) {
@@ -746,7 +746,7 @@ var require_settings_tab = __commonJS({
               },
               {
                 name: "\u6587\u4EF6\u5939\u7F6E\u9876",
-                desc: "\u5C06 FireFly \u7684\u5DE5\u4F5C\u76EE\u5F55\u56FA\u5B9A\u5230\u6587\u4EF6\u5217\u8868\u7684\u9876\u90E8\u3002",
+                desc: "\u5C06 Firefly \u7684\u5DE5\u4F5C\u76EE\u5F55\u56FA\u5B9A\u5230\u6587\u4EF6\u5217\u8868\u7684\u9876\u90E8\u3002",
                 render: function(setting) {
                   setting.addToggle(function(toggle) {
                     toggle.setValue(self.plugin.settings.pinFolderToTop !== false).onChange(async function(value) {
@@ -777,7 +777,7 @@ var require_settings_tab = __commonJS({
               },
               {
                 name: "\u63D2\u4EF6\u76EE\u5F55",
-                desc: "\u6253\u5F00 FireFly Git \u63D2\u4EF6\u6240\u5728\u7684\u672C\u5730\u76EE\u5F55\u3002",
+                desc: "\u6253\u5F00 Firefly Git \u63D2\u4EF6\u6240\u5728\u7684\u672C\u5730\u76EE\u5F55\u3002",
                 render: function(setting) {
                   setting.addButton(function(button) {
                     button.setButtonText("\u6253\u5F00\u76EE\u5F55").onClick(async function() {
@@ -878,7 +878,7 @@ var require_settings_tab = __commonJS({
         const self = this;
         return {
           name,
-          desc: description || "FireFly \u6839\u76EE\u5F55\u4E0B\u7684\u6620\u5C04\u6587\u4EF6\u5939\u540D\uFF0C\u9ED8\u8BA4 " + defaultName,
+          desc: description || "Firefly \u6839\u76EE\u5F55\u4E0B\u7684\u6620\u5C04\u6587\u4EF6\u5939\u540D\uFF0C\u9ED8\u8BA4 " + defaultName,
           render: function(setting) {
             setting.addText(function(text) {
               const input = text.inputEl;
@@ -985,7 +985,7 @@ var require_settings_tab = __commonJS({
         let repoInput = null;
         setting.addText(function(text) {
           repoInput = text.inputEl;
-          text.setPlaceholder("D:/Storage/FireFly").setValue(self.plugin.settings.blogRepositoryPath).onChange(async function(value) {
+          text.setPlaceholder("D:/Storage/Firefly").setValue(self.plugin.settings.blogRepositoryPath).onChange(async function(value) {
             self.plugin.settings.blogRepositoryPath = value.trim();
             await self.plugin.saveSettings();
             void self.refreshRemoteOptions();
@@ -1020,7 +1020,7 @@ var require_settings_tab = __commonJS({
           return { pill, textEl };
         };
         const gitPill = makePill("Git CLI");
-        const projectPill = makePill("FireFly \u9879\u76EE");
+        const projectPill = makePill("Firefly \u9879\u76EE");
         const remotePill = makePill("Git \u63A8\u9001");
         const refreshButton = setting.controlEl.createEl("button", { text: "\u91CD\u65B0\u68C0\u6D4B" });
         const linkButton = setting.controlEl.createEl("button", { text: "\u68C0\u6D4B\u4E2D\u2026" });
@@ -1076,7 +1076,7 @@ var require_settings_tab = __commonJS({
         elements.linkButton.textContent = "\u68C0\u6D4B\u4E2D\u2026";
         elements.linkButton.classList.remove("mod-cta", "mod-warning");
         elements.setPill(elements.gitPill, "checking", "Git CLI", "\u6B63\u5728\u68C0\u6D4B\u2026");
-        elements.setPill(elements.projectPill, "checking", "FireFly \u9879\u76EE", "\u6B63\u5728\u68C0\u6D4B\u2026");
+        elements.setPill(elements.projectPill, "checking", "Firefly \u9879\u76EE", "\u6B63\u5728\u68C0\u6D4B\u2026");
         elements.setPill(elements.remotePill, "checking", "Git \u63A8\u9001", "\u6B63\u5728\u68C0\u6D4B\u2026");
         elements.setMessage("checking", "\u6B63\u5728\u68C0\u6D4B\u73AF\u5883\u2026");
         try {
@@ -1089,7 +1089,7 @@ var require_settings_tab = __commonJS({
           this.lastMappingMode = mappingChanged ? "rebuild" : status.links.ready ? "remove" : "create";
           const gitVersion = String(status.git.version || "").replace(/^git version\s*/i, "").trim();
           elements.setPill(elements.gitPill, status.git.ok ? "good" : "bad", "Git CLI", status.git.ok ? gitVersion : status.git.error);
-          elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "FireFly \u9879\u76EE", status.project.ok ? "" : status.project.message);
+          elements.setPill(elements.projectPill, status.project.ok ? "good" : "bad", "Firefly \u9879\u76EE", status.project.ok ? "" : status.project.message);
           const remoteChecked = status.remote && status.remote.checked;
           const remoteState = !status.project.ok ? "idle" : !remoteChecked ? "checking" : status.remote.ok ? "good" : "bad";
           elements.setPill(elements.remotePill, remoteState, "Git \u63A8\u9001", !status.project.ok ? "\u9879\u76EE\u65E0\u6548\uFF0C\u672A\u68C0\u6D4B Git \u63A8\u9001" : !remoteChecked ? "\u6B63\u5728\u68C0\u6D4B\u2026" : status.remote.ok ? status.remote.remote + " \xB7 " + status.remote.branch + " \xB7 \u53EF\u63A8\u9001" : self.firstLine(status.remote.message));
@@ -1100,7 +1100,7 @@ var require_settings_tab = __commonJS({
           } else if (!status.remote.ok) {
             elements.setMessage("info", "Git\u63A8\u9001\u5F02\u5E38\uFF1A" + self.firstLine(status.remote.message) + (status.links.ready ? "\u3002\u76EE\u5F55\u94FE\u63A5\u5DF2\u5C31\u7EEA\uFF0C\u4E0D\u5F71\u54CD\u672C\u5730\u5199\u4F5C\u3002" : "\u3002\u4ECD\u53EF\u70B9\u51FB\u53F3\u4FA7\u6309\u94AE\u5B8C\u6210\u6587\u7AE0\u6620\u5C04\u3002"));
           } else if (!status.links.ready) {
-            elements.setMessage("info", "\u8BF7\u70B9\u51FB\u53F3\u4FA7\u6309\u94AE\u5B8C\u6210FireFly\u6587\u7AE0\u6620\u5C04");
+            elements.setMessage("info", "\u8BF7\u70B9\u51FB\u53F3\u4FA7\u6309\u94AE\u5B8C\u6210Firefly\u6587\u7AE0\u6620\u5C04");
           } else {
             elements.setMessage("hidden", "");
           }
@@ -1110,7 +1110,7 @@ var require_settings_tab = __commonJS({
         } catch (error) {
           if (requestId !== this.envRequestId) return;
           elements.setPill(elements.gitPill, "bad", "Git CLI", String(error));
-          elements.setPill(elements.projectPill, "bad", "FireFly \u9879\u76EE", String(error));
+          elements.setPill(elements.projectPill, "bad", "Firefly \u9879\u76EE", String(error));
           elements.setPill(elements.remotePill, "bad", "Git \u63A8\u9001", String(error));
           elements.setMessage("bad", "\u73AF\u5883\u68C0\u6D4B\u5931\u8D25\uFF1A" + self.firstLine(error));
           this.lastMappingMode = "create";
@@ -1160,7 +1160,7 @@ var require_settings_tab = __commonJS({
         dropdown.setValue(current);
       }
     };
-    module2.exports = FireFlyGitSettingTab2;
+    module2.exports = FireflyGitSettingTab2;
   }
 });
 
@@ -1713,7 +1713,7 @@ var {
   commitAndPush,
   pathExists
 } = require_git_core();
-var FireFlyGitSettingTab = require_settings_tab();
+var FireflyGitSettingTab = require_settings_tab();
 var { installRootSort } = require_file_explorer();
 var {
   DEFAULT_IMAGE_OBJECT_PATH,
@@ -1987,7 +1987,7 @@ function colorWithAlpha(color, alpha) {
   if (match) return "oklch(" + match[1] + " / " + alpha + ")";
   return text;
 }
-async function readFireFlyThemePalette(repositoryPath) {
+async function readFireflyThemePalette(repositoryPath) {
   let hue = 168;
   let lightPrimary = "oklch(0.70 0.14 var(--hue))";
   let darkPrimary = "oklch(0.75 0.14 var(--hue))";
@@ -2049,7 +2049,7 @@ async function validateFireflyRepository(repositoryPath) {
   for (const rel of required) {
     if (!await pathExists(path.join(repositoryPath, rel))) missing.push(rel);
   }
-  if (missing.length > 0) throw new Error("\u7F3A\u5C11 FireFly \u9879\u76EE\u6807\u5FD7\uFF1A" + missing.join("\u3001"));
+  if (missing.length > 0) throw new Error("\u7F3A\u5C11 Firefly \u9879\u76EE\u6807\u5FD7\uFF1A" + missing.join("\u3001"));
   return true;
 }
 async function readJunctionTarget(linkPath) {
@@ -2331,7 +2331,7 @@ var CommitModal = class extends Modal {
     void showPathDiff(body, this.repo, status);
   }
 };
-var FireFlyGitView = class extends ItemView {
+var FireflyGitView = class extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -2340,7 +2340,7 @@ var FireFlyGitView = class extends ItemView {
     return VIEW_TYPE;
   }
   getDisplayText() {
-    return "FireFly Git";
+    return "Firefly Git";
   }
   getIcon() {
     return this.plugin.activeRibbonIconId || "git-pull-request";
@@ -2361,7 +2361,7 @@ var FireFlyGitView = class extends ItemView {
     const toolbar = panel.createDiv({ cls: "firefly-sync-toolbar" });
     const icon = toolbar.createSpan({ cls: "firefly-sync-toolbar-icon" });
     setIcon(icon, this.plugin.activeRibbonIconId || "git-pull-request");
-    toolbar.createSpan({ cls: "firefly-sync-title", text: "FireFly Git" });
+    toolbar.createSpan({ cls: "firefly-sync-title", text: "Firefly Git" });
     const self = this;
     const refresh = toolbar.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "\u5237\u65B0" } });
     setIcon(refresh, "refresh-cw");
@@ -2492,7 +2492,7 @@ var ImageUploadProgressModal = class extends Modal {
     this.rows.length = 0;
   }
 };
-var FireFlyGitPlugin = class extends Plugin {
+var FireflyGitPlugin = class extends Plugin {
   constructor(app, manifest) {
     super(app, manifest);
     this.settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -2528,14 +2528,14 @@ var FireFlyGitPlugin = class extends Plugin {
     await this.upgradeGalleryMapping();
     this.registerEditorExtension(imageRanges);
     this.pruneRuntimeLogs();
-    this.appendRuntimeLog("INFO", "FireFly Git \u63D2\u4EF6\u542F\u52A8", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
+    this.appendRuntimeLog("INFO", "Firefly Git \u63D2\u4EF6\u542F\u52A8", { version: this.manifest.version, repository: this.settings.blogRepositoryPath });
     await this.reloadThemePalette();
-    this.settingTab = new FireFlyGitSettingTab(this.app, this);
+    this.settingTab = new FireflyGitSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     const self = this;
     this.addCommand({
       id: "open-panel",
-      name: "\u6253\u5F00 FireFly Git \u9762\u677F",
+      name: "\u6253\u5F00 Firefly Git \u9762\u677F",
       callback: function() {
         void self.activateView();
       }
@@ -2549,14 +2549,14 @@ var FireFlyGitPlugin = class extends Plugin {
     });
     this.addCommand({
       id: "ensure-links",
-      name: "\u521B\u5EFA/\u4FEE\u590D FireFly \u76EE\u5F55\u94FE\u63A5",
+      name: "\u521B\u5EFA/\u4FEE\u590D Firefly \u76EE\u5F55\u94FE\u63A5",
       callback: function() {
         void self.saveAndEnsureLinks();
       }
     });
     this.addCommand({
       id: "remove-links",
-      name: "\u79FB\u9664 FireFly \u76EE\u5F55\u94FE\u63A5",
+      name: "\u79FB\u9664 Firefly \u76EE\u5F55\u94FE\u63A5",
       callback: function() {
         void self.removeDirectoryLinksWithNotice();
       }
@@ -2570,7 +2570,7 @@ var FireFlyGitPlugin = class extends Plugin {
     });
     await this.refreshRibbonIcon();
     this.registerView(VIEW_TYPE, function(leaf) {
-      return new FireFlyGitView(leaf, self);
+      return new FireflyGitView(leaf, self);
     });
     this.startFileExplorerDecorator();
     window.setTimeout(function() {
@@ -2597,7 +2597,7 @@ var FireFlyGitPlugin = class extends Plugin {
     }));
   }
   onunload() {
-    this.appendRuntimeLog("INFO", "FireFly Git \u63D2\u4EF6\u5378\u8F7D");
+    this.appendRuntimeLog("INFO", "Firefly Git \u63D2\u4EF6\u5378\u8F7D");
     if (this.statusRefreshTimer) {
       window.clearTimeout(this.statusRefreshTimer);
       this.statusRefreshTimer = null;
@@ -3008,7 +3008,7 @@ var FireFlyGitPlugin = class extends Plugin {
       }
       fsNative.appendFileSync(file, line + "\n", "utf8");
     } catch (error) {
-      console.debug("FireFly Git \u65E5\u5FD7\u5199\u5165\u5931\u8D25", error);
+      console.debug("Firefly Git \u65E5\u5FD7\u5199\u5165\u5931\u8D25", error);
     }
   }
   async openLogFile() {
@@ -3115,7 +3115,7 @@ var FireFlyGitPlugin = class extends Plugin {
     this.activeRibbonIconId = await this.resolveRibbonIconId();
     if (!this.ribbonIconEl) {
       const self = this;
-      this.ribbonIconEl = this.addRibbonIcon(this.activeRibbonIconId, "FireFly Git", function() {
+      this.ribbonIconEl = this.addRibbonIcon(this.activeRibbonIconId, "Firefly Git", function() {
         void self.activateView();
       });
     } else {
@@ -3247,7 +3247,7 @@ var FireFlyGitPlugin = class extends Plugin {
   }
   async reloadThemePalette() {
     const repositoryPath = this.settings.blogRepositoryPath.trim();
-    this.themePalette = await readFireFlyThemePalette(repositoryPath);
+    this.themePalette = await readFireflyThemePalette(repositoryPath);
     this.applyThemePalette();
     this.startThemeWatcher();
     return this.themePalette;
@@ -3468,7 +3468,7 @@ var FireFlyGitPlugin = class extends Plugin {
       await validateFireflyRepository(repositoryPath);
     } catch (error) {
       this.appendRuntimeLog("ERROR", "\u521B\u5EFA\u76EE\u5F55\u94FE\u63A5\u5931\u8D25\uFF1A\u4ED3\u5E93\u8DEF\u5F84\u65E0\u6548", { repository: repositoryPath, error: error && error.message ? error.message : String(error) });
-      new Notice("\u4ED3\u5E93\u8DEF\u5F84\u4E0D\u662F\u6709\u6548\u7684 FireFly \u9879\u76EE\uFF1A" + (error && error.message ? error.message : String(error)), 1e4);
+      new Notice("\u4ED3\u5E93\u8DEF\u5F84\u4E0D\u662F\u6709\u6548\u7684 Firefly \u9879\u76EE\uFF1A" + (error && error.message ? error.message : String(error)), 1e4);
       return false;
     }
     const vaultBase = this.getVaultBasePath();
@@ -3575,7 +3575,7 @@ var FireFlyGitPlugin = class extends Plugin {
   async refreshView() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE);
     const view = leaves[0] && leaves[0].view;
-    if (view instanceof FireFlyGitView) view.render();
+    if (view instanceof FireflyGitView) view.render();
   }
   async getRepoRoot() {
     const configured = this.settings.blogRepositoryPath.trim();
@@ -3683,6 +3683,7 @@ var FireFlyGitPlugin = class extends Plugin {
     const map = this.vaultStatusMap || /* @__PURE__ */ new Map();
     const sections = this.getSections();
     const rootName = this.getRootFolderName();
+    const pinEnabled = this.settings.pinFolderToTop !== false;
     const statusClasses = ["firefly-st-clean", "firefly-st-added", "firefly-st-modified", "firefly-st-deleted", "firefly-st-renamed", "firefly-st-conflict", "firefly-st-uploading"];
     const uploading = this.uploadingVaultPaths || /* @__PURE__ */ new Set();
     container.querySelectorAll(".nav-file-title").forEach(function(el) {
@@ -3722,6 +3723,19 @@ var FireFlyGitPlugin = class extends Plugin {
         if (tag.textContent !== section.label) tag.textContent = section.label;
       } else {
         if (tag) tag.remove();
+      }
+      const pin = el.querySelector(".firefly-root-pin");
+      if (isRootFolder && pinEnabled) {
+        if (!pin) {
+          const icon = document.createElement("span");
+          icon.className = "firefly-root-pin";
+          icon.setAttribute("role", "img");
+          icon.setAttribute("aria-label", "\u5DF2\u7F6E\u9876");
+          setIcon(icon, "pin");
+          tag.after(icon);
+        }
+      } else if (pin) {
+        pin.remove();
       }
     });
   }
@@ -3851,4 +3865,4 @@ var FireFlyGitPlugin = class extends Plugin {
     }
   }
 };
-module.exports = FireFlyGitPlugin;
+module.exports = FireflyGitPlugin;

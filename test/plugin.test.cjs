@@ -14,6 +14,7 @@ const git = require("../src/git-core.cjs");
 function createHostLoader({ document, requestUrl, gitOverrides } = {}) {
 	class HostClass {}
 	const host = { Plugin: HostClass, Modal: HostClass, ItemView: HostClass, PluginSettingTab: HostClass, Notice: HostClass, requestUrl };
+	host.setIcon = (element, icon) => { element.dataset.icon = icon; };
 	const modules = new Map();
 	function loadSource(filename) {
 		if (modules.has(filename)) return modules.get(filename).exports;
@@ -136,7 +137,7 @@ test("修改映射名称时先建立新链接，名称冲突时保留旧链接",
 		queue: async action => action(),
 		reconcileInternalFile: async file => indexed.push(file),
 	} } };
-	const oldRoot = path.join(vault, "FireFly");
+	const oldRoot = path.join(vault, "Firefly");
 	fs.mkdirSync(oldRoot);
 	for (const section of plugin.getSections()) {
 		const target = path.join(repo, section.repoSub);
@@ -150,8 +151,8 @@ test("修改映射名称时先建立新链接，名称冲突时保留旧链接",
 	assert.equal(plugin.settings.folderPosts, "Posts");
 	assert.equal(fs.readFileSync(path.join(oldRoot, "Posts/article.md"), "utf8"), "article");
 	assert.equal(await plugin.saveMappingName("folderPosts", "Articles"), true);
-	assert.ok(indexed.indexOf("FireFly/Posts") >= 0);
-	assert.ok(indexed.indexOf("FireFly/Posts") < indexed.indexOf("FireFly/Articles"));
+	assert.ok(indexed.indexOf("Firefly/Posts") >= 0);
+	assert.ok(indexed.indexOf("Firefly/Posts") < indexed.indexOf("Firefly/Articles"));
 	assert.equal(fs.existsSync(path.join(oldRoot, "Posts")), false);
 	assert.equal(fs.readFileSync(path.join(oldRoot, "Articles/article.md"), "utf8"), "article");
 	assert.equal(await plugin.saveMappingName("folderRoot", "Blog"), true);
@@ -212,7 +213,7 @@ test("图床模板区分仓库分区和映射名称，并迁移旧模板", async
 	plugin.saveData = async settings => { savedTemplate = settings.r2Setting.path; };
 	await plugin.loadSettings();
 	assert.equal(savedTemplate, "old/{mapped-section}/{filename}");
-	assert.deepEqual(plugin.getImageUploadPathContext("FireFly/Gallery/album/urls.txt"), {
+	assert.deepEqual(plugin.getImageUploadPathContext("Firefly/Gallery/album/urls.txt"), {
 		repoSection: "gallery", mappedSection: "Gallery", folder: "album",
 	});
 	const config = {
@@ -222,7 +223,7 @@ test("图床模板区分仓库分区和映射名称，并迁移旧模板", async
 	};
 	plugin.settings.r2Setting = config;
 	const image = { name: "picture.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
-	assert.equal(await plugin.uploadImageToStore(image, "CLOUDFLARE_R2", "FireFly/Articles/ai-art/example.md"),
+	assert.equal(await plugin.uploadImageToStore(image, "CLOUDFLARE_R2", "Firefly/Articles/ai-art/example.md"),
 		"https://store.example.invalid/test-bucket/" + key);
 	const store = createHostLoader({ requestUrl })(require.resolve("../src/image-store.cjs"));
 	assert.deepEqual(await store.listRemoteImageObjects("CLOUDFLARE_R2", config), [key]);
@@ -239,7 +240,7 @@ test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", as
 	plugin.settings.cosSetting = { ...shared, region: "ap-test", secretId: "test-id", secretKey: "fixture" };
 	const file = { name: "a b.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
 	for (const provider of ["ALIYUN_OSS", "TENCENTCLOUD_COS"]) {
-		assert.equal(await plugin.uploadImageToStore(file, provider, "FireFly/Posts/example.md"), "https://cdn.example.invalid/images/a%20b.png");
+		assert.equal(await plugin.uploadImageToStore(file, provider, "Firefly/Posts/example.md"), "https://cdn.example.invalid/images/a%20b.png");
 	}
 	const [oss, cos] = requests;
 	assert.deepEqual(requests.map(request => request.method), ["PUT", "PUT"]);
@@ -250,7 +251,7 @@ test("OSS 和 COS 上传仍发送签名请求并返回配置的公开地址", as
 });
 
 test("Windows 目录只改大小写后，文件状态和自动发布仍匹配 Git 路径", { skip: process.platform !== "win32" }, async () => {
-	const vaultPath = "FireFly/Posts/AI-Art/21cQP4Q.md";
+	const vaultPath = "Firefly/Posts/AI-Art/21cQP4Q.md";
 	const status = { path: "src/content/posts/ai-art/21cQP4Q.md", status: "已修改" };
 	const attachment = { path: "src/content/posts/ai-art/photo.png", status: "未跟踪" };
 	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-file-title" data-path="' + vaultPath + '"></div></div></div>');
@@ -268,7 +269,7 @@ test("Windows 目录只改大小写后，文件状态和自动发布仍匹配 Gi
 
 		plugin.settings.autoPublishOnSave = true;
 		plugin.pendingAutoPublishPaths.add(vaultPath.toLowerCase());
-		plugin.noteAttachments.set(vaultPath.toLowerCase(), new Set(["FireFly/Posts/AI-Art/photo.png"]));
+		plugin.noteAttachments.set(vaultPath.toLowerCase(), new Set(["Firefly/Posts/AI-Art/photo.png"]));
 		plugin.getRepoRoot = async () => "test";
 		let published;
 		plugin.commitPaths = async statuses => { published = statuses; return true; };
@@ -280,7 +281,7 @@ test("Windows 目录只改大小写后，文件状态和自动发布仍匹配 Gi
 });
 
 test("连续两次装饰相同的文件树，第二次没有节点或属性变化", () => {
-	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly/Posts"></div></div></div></div>');
+	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="Firefly"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="Firefly/Posts"></div></div></div></div>');
 	const { document, MutationObserver } = dom.window;
 	const plugin = loadPlugin({ document });
 	const observer = new MutationObserver(() => {});
@@ -298,10 +299,10 @@ test("连续两次装饰相同的文件树，第二次没有节点或属性变�
 });
 
 test("置顶通过原生排序完成，关闭置顶时恢复原顺序", () => {
-	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="Other"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="FireFly"></div></div></div></div>');
+	const dom = new JSDOM('<div class="workspace-leaf-content" data-type="file-explorer"><div class="nav-files-container"><div class="nav-folder"><div class="nav-folder-title" data-path="Other"></div></div><div class="nav-folder"><div class="nav-folder-title" data-path="Firefly"></div></div></div></div>');
 	const plugin = loadPlugin({ document: dom.window.document });
 	const root = {};
-	const items = ["Other", "FireFly", "Last"].map(path => ({ file: { path } }));
+	const items = ["Other", "Firefly", "Last"].map(path => ({ file: { path } }));
 	const original = () => items;
 	let sorts = 0;
 	const view = { getSortedFolderItems: original, requestSort() { sorts++; } };
@@ -312,12 +313,16 @@ test("置顶通过原生排序完成，关闭置顶时恢复原顺序", () => {
 	try {
 		plugin.decorateFileExplorer();
 		assert.deepEqual(view.getSortedFolderItems(root), [items[1], items[0], items[2]]);
+		const pin = dom.window.document.querySelector(".firefly-tag-root + .firefly-root-pin");
+		assert.equal(pin.dataset.icon, "pin");
+		assert.equal(dom.window.document.querySelectorAll(".firefly-root-pin").length, 1);
 		assert.equal(view.getSortedFolderItems({}), items);
-		assert.deepEqual([...dom.window.document.querySelectorAll(".nav-folder-title")].map(el => el.dataset.path), ["Other", "FireFly"]);
+		assert.deepEqual([...dom.window.document.querySelectorAll(".nav-folder-title")].map(el => el.dataset.path), ["Other", "Firefly"]);
 		plugin.decorateFileExplorer();
 		assert.equal(sorts, 1);
 		plugin.settings.pinFolderToTop = false;
 		plugin.decorateFileExplorer();
+		assert.equal(dom.window.document.querySelector(".firefly-root-pin"), null);
 		assert.equal(view.getSortedFolderItems(root), items);
 		assert.equal(sorts, 2);
 		plugin.explorerSortHooks.get(view).dispose();
@@ -377,7 +382,7 @@ test("S3 与 R2 上传分别沿用桶地址、路径编码和公开域名", asyn
 	plugin.settings.awsS3Setting = { ...config, region: "us-west-1" };
 	plugin.settings.r2Setting = { ...config, endpoint: "https://r2.example.invalid/", customDomainName: "cdn.example.invalid" };
 	const image = { name: "a b.png", type: "image/png", arrayBuffer: async () => new Uint8Array([1]).buffer };
-	const source = "FireFly/Posts/example.md";
+	const source = "Firefly/Posts/example.md";
 	const awsUrl = "https://test-bucket.s3.us-west-1.amazonaws.com/images/a%20b.png";
 	assert.equal(await plugin.uploadImageToStore(image, "AWS_S3", source), awsUrl);
 	assert.equal(await plugin.uploadImageToStore(image, "CLOUDFLARE_R2", source), "https://cdn.example.invalid/images/a%20b.png");

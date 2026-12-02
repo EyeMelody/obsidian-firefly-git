@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS = {
 	proxyUrl: "",
 	autoPublishOnSave: false,
 	pinFolderToTop: true,
-	folderRoot: "FireFly",
+	folderRoot: "Firefly",
 	folderPosts: "Posts",
 	folderDynamic: "Dynamic",
 	folderProjects: "Projects",
@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS = {
 	cosSetting: { region: "", bucket: "", secretId: "", secretKey: "", path: DEFAULT_IMAGE_OBJECT_PATH, customDomainName: "" },
 };
 
-const DEFAULT_FIREFLY_VAULT_ROOT = "FireFly";
+const DEFAULT_FIREFLY_VAULT_ROOT = "Firefly";
 
 const IMAGE_TARGET_LABELS = {
 	LOCAL: "本地",
